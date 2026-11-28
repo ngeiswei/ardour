@@ -43,6 +43,8 @@ A documentation can be found [here](DOCUMENTATION.md).
 
 ## TODO
 
+- [ ] Harmonize follow and stationary playhead to follow Ardour's names and
+      maybe shortcut keys
 - [ ] Have the playhead move only stop notes coming from the tracks, not the
       notes coming from midi input
 - [ ] What to do when playing and step editing is on?
@@ -50,7 +52,6 @@ A documentation can be found [here](DOCUMENTATION.md).
 - [ ] Support toggling visibility of regions and tracks, as well as reordering
       tracks and automations
 - [ ] Add access from top menu Windows->Tracker Editor
-- [ ] Try to replace as many gtk widgets by cairo widgets
 - [ ] Support shift-tab to move from right to left
 - [ ] Add piano keyboard display (see gtk_pianokeyboard.h)
 - [ ] Support layered regions
