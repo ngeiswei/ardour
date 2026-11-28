@@ -117,7 +117,6 @@ Grid::Grid (TrackerEditor& te)
 	, editing_editable (0)
 	, last_keyval (GDK_VoidSymbol)
 	, redisplay_grid_connect_call_enabled (true)
-	, cellfont ("Monospace")
 	, time_column (nullptr)
 	, _last_base (-1)
 	, _force_full_redisplay (false)
@@ -262,7 +261,6 @@ namespace {
 Grid::GridModelColumns::GridModelColumns ()
 {
 	add (_background_color);
-	add (_family);
 	add (_time_background_color);
 	add (time);
 }
@@ -309,10 +307,9 @@ Grid::GridModelColumns::ensure_tracks (size_t ntracks, size_t nnotes, size_t nau
 void
 Grid::GridModelColumns::add_all_columns (size_t ntracks, size_t nnotes, size_t nauto)
 {
-	// The four global columns (_background_color, _family,
-	// _time_background_color and time) are already registered by the
-	// GridModelColumns constructor, so only the per-track columns are
-	// registered here.
+	// The three global columns (_background_color, _time_background_color
+	// and time) are already registered by the GridModelColumns constructor,
+	// so only the per-track columns are registered here.
 
 	for (size_t mti = 0; mti < ntracks; mti++) {
 		add (_left_right_separator_background_color[mti]);
@@ -1543,9 +1540,6 @@ Grid::redisplay_global_columns ()
 		                                     : beat_background_color_str)
 		                                    : background_color_str);
 		set_cell (row, columns->_background_color, row_background_color);
-
-		// Set font family
-		set_cell (row, columns->_family, cellfont);
 
 		set_cell (row, columns->_time_background_color, row_background_color);	}
 }
@@ -3674,6 +3668,9 @@ Grid::parameter_changed (std::string const& p)
 		// Defer: reset_dpi() updates the font resolution right after the
 		// parameter signal, so measuring now would use stale metrics.
 		queue_row_height_sync ();
+	} else if (p == "tracker font") {
+		apply_cell_font ();
+		queue_row_height_sync ();
 	}
 }
 
@@ -5473,9 +5470,40 @@ Grid::setup_data_columns ()
 		setup_track_separator_column (mti);
 	}
 
-	// Both views now have all their columns; give every renderer the same
-	// explicit height so their rows cannot drift apart.
+	// Both views now have all their columns; give their cells the configured
+	// tracker font and the same explicit height so the rows cannot drift.
+	apply_cell_font ();
 	sync_row_height ();
+}
+
+void
+Grid::apply_cell_font ()
+{
+	const Pango::FontDescription font = UIConfiguration::instance ().get_TrackerFont ();
+
+	auto apply = [&font] (Gtk::TreeView& tv) {
+		std::vector<Gtk::TreeViewColumn*> cols = (std::vector<Gtk::TreeViewColumn*>)tv.get_columns ();
+		for (std::vector<Gtk::TreeViewColumn*>::iterator it = cols.begin (); it != cols.end (); ++it) {
+			Gtk::TreeViewColumn* col = *it;
+			if (!col) {
+				continue;
+			}
+
+			Gtk::CellRendererText* renderer = dynamic_cast<Gtk::CellRendererText*> (col->get_first_cell_renderer ());
+			if (!renderer || renderer->property_font_desc ().get_value () == font) {
+				continue;
+			}
+
+			renderer->property_font_desc () = font;
+
+			// A font change affects both the natural row height and the
+			// column width, so ask the TreeView to renegotiate them.
+			gtk_tree_view_column_queue_resize (col->gobj ());
+		}
+	};
+
+	apply (*this);
+	apply (time_view);
 }
 
 void
@@ -5510,30 +5538,20 @@ Grid::queue_row_height_sync ()
 int
 Grid::measure_row_content_height ()
 {
-	// A CellRendererText reports the height of its font merged with the font
-	// of the widget it is measured against, including vertical padding.  Data
-	// columns override the family with cellfont, while the time column and the
-	// separator columns use the tree view's style font.  Measuring both and
-	// keeping the maximum gives the height of the tallest row either view can
-	// naturally produce.
+	// All cells are given the configured tracker font (apply_cell_font), so a
+	// probe using that font gives the natural row content height.
+	const Pango::FontDescription font = UIConfiguration::instance ().get_TrackerFont ();
+
+	Gtk::CellRendererText probe;
+	probe.property_text () = "0";
+	probe.property_font_desc () = font;
+
+	Gdk::Rectangle cell_area;
+	int x_offset = 0;
+	int y_offset = 0;
+	int width = 0;
 	int height = 0;
-	const std::string families[2] = { std::string (), cellfont };
-
-	for (int i = 0; i < 2; ++i) {
-		Gtk::CellRendererText probe;
-		probe.property_text () = "0";
-		if (!families[i].empty ()) {
-			probe.property_family () = families[i];
-		}
-
-		Gdk::Rectangle cell_area;
-		int x_offset = 0;
-		int y_offset = 0;
-		int width = 0;
-		int probe_height = 0;
-		probe.get_size (*this, cell_area, x_offset, y_offset, width, probe_height);
-		height = std::max (height, probe_height);
-	}
+	probe.get_size (*this, cell_area, x_offset, y_offset, width, height);
 
 	return height;
 }
@@ -5614,12 +5632,6 @@ Grid::setup_region_name_column (int mti)
 {
 	std::string label ("");
 	region_name_columns[mti] = std::make_unique<TreeViewColumn> (label, columns->region_name[mti]);
-	CellRendererText* cellrenderer_region_name = dynamic_cast<CellRendererText*> (region_name_columns[mti]->get_first_cell_renderer ());
-
-	// Link to font attributes
-	if (!cellfont.empty()) {
-		region_name_columns[mti]->add_attribute (cellrenderer_region_name->property_family (), columns->_family);
-	}
 
 	append_column (*region_name_columns[mti]);
 
@@ -5633,11 +5645,6 @@ Grid::setup_note_column (int mti, int cgi)
 	// TODO: maybe put the information of the mti, cgi, midi_note_type or automation_type in the TreeViewColumn
 	note_columns[mti][cgi] = std::make_unique<NoteColumn> (columns->note_name[mti][cgi], mti, cgi);
 	CellRendererText* note_cellrenderer = dynamic_cast<CellRendererText*> (note_columns[mti][cgi]->get_first_cell_renderer ());
-
-	// Link to font attributes
-	if (!cellfont.empty()) {
-		note_columns[mti][cgi]->add_attribute (note_cellrenderer->property_family (), columns->_family);
-	}
 
 	// Link to color attributes
 	note_columns[mti][cgi]->add_attribute (note_cellrenderer->property_cell_background (), columns->_note_background_color[mti][cgi]);
@@ -5662,11 +5669,6 @@ Grid::setup_note_channel_column (int mti, int cgi)
 	note_channel_colnums[mti][cgi] = get_columns ().size ();
 	channel_columns[mti][cgi] = std::make_unique<ChannelColumn> (columns->channel[mti][cgi], mti, cgi);
 	CellRendererText* channel_cellrenderer = dynamic_cast<CellRendererText*> (channel_columns[mti][cgi]->get_first_cell_renderer ());
-
-	// Link to font attributes
-	if (!cellfont.empty()) {
-		channel_columns[mti][cgi]->add_attribute (channel_cellrenderer->property_family (), columns->_family);
-	}
 
 	// Link to color attribute
 	channel_columns[mti][cgi]->add_attribute (channel_cellrenderer->property_cell_background (), columns->_channel_background_color[mti][cgi]);
@@ -5693,11 +5695,6 @@ Grid::setup_note_velocity_column (int mti, int cgi)
 	note_velocity_colnums[mti][cgi] = get_columns ().size ();
 	velocity_columns[mti][cgi] = std::make_unique<VelocityColumn> (columns->velocity[mti][cgi], mti, cgi);
 	CellRendererText* velocity_cellrenderer = dynamic_cast<CellRendererText*> (velocity_columns[mti][cgi]->get_first_cell_renderer ());
-
-	// Link to font attributes
-	if (!cellfont.empty()) {
-		velocity_columns[mti][cgi]->add_attribute (velocity_cellrenderer->property_family (), columns->_family);
-	}
 
 	// Link to color attribute
 	velocity_columns[mti][cgi]->add_attribute (velocity_cellrenderer->property_cell_background (), columns->_velocity_background_color[mti][cgi]);
@@ -5729,11 +5726,6 @@ Grid::setup_note_delay_column (int mti, int cgi)
 	note_delay_colnums[mti][cgi] = get_columns ().size ();
 	delay_columns[mti][cgi] = std::make_unique<DelayColumn> (columns->delay[mti][cgi], mti, cgi);
 	CellRendererText* delay_cellrenderer = dynamic_cast<CellRendererText*> (delay_columns[mti][cgi]->get_first_cell_renderer ());
-
-	// Link to font attributes
-	if (!cellfont.empty()) {
-		delay_columns[mti][cgi]->add_attribute (delay_cellrenderer->property_family (), columns->_family);
-	}
 
 	// Link to color attribute
 	delay_columns[mti][cgi]->add_attribute (delay_cellrenderer->property_cell_background (), columns->_delay_background_color[mti][cgi]);
@@ -5774,11 +5766,6 @@ Grid::setup_automation_column (int mti, int cgi)
 	automation_columns[mti][cgi] = std::make_unique<AutomationColumn> (columns->automation[mti][cgi], mti, cgi);
 	CellRendererText* automation_cellrenderer = dynamic_cast<CellRendererText*> (automation_columns[mti][cgi]->get_first_cell_renderer ());
 
-	// Link to font attributes
-	if (!cellfont.empty()) {
-		automation_columns[mti][cgi]->add_attribute (automation_cellrenderer->property_family (), columns->_family);
-	}
-
 	// Link to color attributes
 	automation_columns[mti][cgi]->add_attribute (automation_cellrenderer->property_cell_background (), columns->_automation_background_color[mti][cgi]);
 	automation_columns[mti][cgi]->add_attribute (automation_cellrenderer->property_foreground (), columns->_automation_foreground_color[mti][cgi]);
@@ -5805,11 +5792,6 @@ Grid::setup_automation_delay_column (int mti, int cgi)
 	automation_delay_colnums[mti][cgi] = get_columns ().size ();
 	automation_delay_columns[mti][cgi] = std::make_unique<AutomationDelayColumn> (columns->automation_delay[mti][cgi], mti, cgi);
 	CellRendererText* automation_delay_cellrenderer = dynamic_cast<CellRendererText*> (automation_delay_columns[mti][cgi]->get_first_cell_renderer ());
-
-	// Link to font attributes
-	if (!cellfont.empty()) {
-		automation_delay_columns[mti][cgi]->add_attribute (automation_delay_cellrenderer->property_family (), columns->_family);
-	}
 
 	// Link to color attributes
 	automation_delay_columns[mti][cgi]->add_attribute (automation_delay_cellrenderer->property_cell_background (), columns->_automation_delay_background_color[mti][cgi]);

@@ -83,7 +83,6 @@ public:
 
 		// TODO: add empty columns to separate between each note track and each automations
 		Gtk::TreeModelColumn<std::string> _background_color; // TODO: use Gdk::Color, maybe
-		Gtk::TreeModelColumn<std::string> _family; // font family
 		Gtk::TreeModelColumn<std::string> _time_background_color;
 		// TODO: maybe use a row_idx column to rapidely retrieve the row_idx of a row
 		Gtk::TreeModelColumn<std::string> time;
@@ -438,12 +437,14 @@ private:
 	void setup_time_column ();
 	void setup_data_columns ();
 
+	// Give the cells of the grid and the frozen time view the font configured
+	// for the tracker editor (UI configuration option "tracker font").
+	void apply_cell_font ();
+
 	// The grid and the frozen time column are separate TreeViews, each of
-	// which derives its row height from its own cell renderers.  The time
-	// column does not use the data columns' font family, so when the system
-	// fonts have different line heights the two views drift apart
-	// progressively as rows are added.  Pin every renderer of both views to
-	// a common explicit height to keep the rows aligned regardless of fonts.
+	// which derives its row height from its own cell renderers.  Pin every
+	// renderer of both views to a common explicit height so the rows stay
+	// aligned even if cell attributes later affect a renderer's natural size.
 	void sync_row_height ();
 	void queue_row_height_sync ();
 	void apply_row_height (int height);
@@ -917,8 +918,6 @@ private:
 	 * feature to overwrite *** is disabled.
 	 */
 	bool skip_automation_stars (int row_idx, int mti, int mri, int cgi) const;
-
-	const std::string cellfont;
 
 	// Map column index to automation cgi and vice versa
 	typedef boost::bimaps::bimap<int, int> IndexBimap;
