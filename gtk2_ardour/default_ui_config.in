@@ -31,6 +31,7 @@
     <Option name="small monospace font" value="@MONOSPACE@ @FONT_SMALL@"/>
     <Option name="smaller monospace font" value="@MONOSPACE@ @FONT_SMALLER@"/>
     <Option name="normal monospace font" value="@MONOSPACE@ @FONT_NORMAL@"/>
+    <Option name="tracker font" value="@MONOSPACE@ @FONT_NORMAL@"/>
     <Option name="big monospace font" value="@MONOSPACE@ @FONT_BIG@"/>
     <Option name="large monospace font" value="@MONOSPACE@ @FONT_LARGE@"/>
     <Option name="larger monospace font" value="@MONOSPACE@ @FONT_LARGER@"/>
