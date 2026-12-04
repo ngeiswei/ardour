@@ -606,8 +606,8 @@ private:
 	void hide_preview_row ();
 
 	// Set current cursor
-	void set_current_cursor (int row_idx, Gtk::TreeViewColumn* col, bool set_playhead=false);
-	void set_current_cursor (const Gtk::TreeModel::Path& path, Gtk::TreeViewColumn* col, bool set_playhead=false);
+	void set_current_cursor (int row_idx, Gtk::TreeViewColumn* col, bool set_playhead=false, bool range_select_allowed=true);
+	void set_current_cursor (const Gtk::TreeModel::Path& path, Gtk::TreeViewColumn* col, bool set_playhead=false, bool range_select_allowed=true);
 
 	// Return true iff the current column is defined
 	bool is_current_col_defined () const;
@@ -633,7 +633,7 @@ private:
 	void set_current_pos (int min_pos, int max_pos);
 
 	// Set selector source or destination
-	void set_selector (const Gtk::TreeModel::Path& path, const Gtk::TreeViewColumn* col);
+	void set_selector (const Gtk::TreeModel::Path& path, const Gtk::TreeViewColumn* col, bool range_select_allowed=true);
 
 	/////////////////////
 	// Editing Actions //
