@@ -77,7 +77,7 @@ cell editor keep their normal typing and clipboard behaviour.
 | `Alt+D` | Toggle overwrite default |
 | `Alt+X` | Toggle overwrite existing |
 | `Alt+S` | Toggle overwrite *** |
-| `Alt+P` | Toggle sync playhead |
+| `Alt+P` | Toggle playhead |
 | `Alt+J` | Toggle jump |
 | `Alt+W` | Toggle wrap |
 | `Alt+F` | Toggle stationary |
@@ -151,7 +151,7 @@ that automations may have.
 
 The popup menu also contains checkable items for each mode toggle, right below
 the cut/copy/paste items: `Hexadecimal`, `Chord Mode`, `Overwrite Default`,
-`Overwrite Existing`, `Overwrite ***`, `Sync Playhead`, `Jump`, `Wrap` and
+`Overwrite Existing`, `Overwrite ***`, `Playhead`, `Jump`, `Wrap` and
 `Stationary`.
 Each item shows whether the corresponding mode is enabled, can be used to
 toggle it, and displays its shortcut (for example `Alt+H` for Hexadecimal; see the

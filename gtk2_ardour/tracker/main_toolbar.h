@@ -64,7 +64,7 @@ public:
 
 	/** Side effects for mode changes driven by toggle actions. */
 	void toggle_step_edit ();
-	void toggle_sync_playhead ();
+	void toggle_playhead ();
 	void toggle_stationary ();
 	void toggle_hex ();
 
@@ -74,7 +74,7 @@ public:
 	bool overwrite_default () const { return mode_active ("toggle-overwrite-default"); }
 	bool overwrite_existing () const { return mode_active ("toggle-overwrite-existing"); }
 	bool overwrite_star () const { return mode_active ("toggle-overwrite-star"); }
-	bool sync_playhead () const { return mode_active ("toggle-sync-playhead"); }
+	bool playhead () const { return mode_active ("toggle-playhead"); }
 	bool jump () const { return mode_active ("toggle-jump"); }
 	bool wrap () const { return mode_active ("toggle-wrap"); }
 	bool stationary () const { return mode_active ("toggle-stationary"); }
@@ -160,8 +160,8 @@ public:
 	Gtk::VSeparator              overwrite_star_separator;
 	ArdourWidgets::ArdourButton  overwrite_star_button;
 
-	Gtk::VSeparator              sync_playhead_separator;
-	ArdourWidgets::ArdourButton  sync_playhead_button;
+	Gtk::VSeparator              playhead_separator;
+	ArdourWidgets::ArdourButton  playhead_button;
 
 	Gtk::VSeparator              jump_separator;
 	ArdourWidgets::ArdourButton  jump_button;

@@ -4751,7 +4751,7 @@ Grid::set_current_row (const Gtk::TreeModel::Path& path, bool set_playhead)
 	scroll_to_current_row ();
 
 	// Update playhead accordingly
-	if (set_playhead && tracker_editor.main_toolbar.sync_playhead ()) {
+	if (set_playhead && tracker_editor.main_toolbar.playhead ()) {
 		clock_pos = Temporal::timepos_t (pattern.sample_at_row (current_row_idx));
 		skip_follow_playhead.push (current_row_idx);
 		tracker_editor.session->request_locate (clock_pos.samples ());
@@ -5385,7 +5385,7 @@ Grid::connect_events ()
 	// Scroll event is disabled for now because it doesn't work properly
 	// signal_scroll_event ().connect (sigc::mem_fun (*this, &Grid::scroll_event), false);
 
-	if (tracker_editor.main_toolbar.sync_playhead ())
+	if (tracker_editor.main_toolbar.playhead ())
 		connect_clock ();
 }
 

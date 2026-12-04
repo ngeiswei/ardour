@@ -295,14 +295,14 @@ MainToolbar::setup_layout ()
 	overwrite_star_button.show ();
 	mr->pack_start (overwrite_star_button, false, false);
 
-	// Sync playhead
-	sync_playhead_separator.show ();
-	mr->pack_start (sync_playhead_separator, false, false);
-	sync_playhead_button.set_name ("mouse mode button");
-	sync_playhead_button.set_text (S_("Sync Playhead"));
-	sync_playhead_button.set_related_action (ActionManager::get_action (X_("Tracker"), X_("toggle-sync-playhead"), false));
-	sync_playhead_button.show ();
-	mr->pack_start (sync_playhead_button, false, false);
+	// Playhead
+	playhead_separator.show ();
+	mr->pack_start (playhead_separator, false, false);
+	playhead_button.set_name ("mouse mode button");
+	playhead_button.set_text (S_("Playhead"));
+	playhead_button.set_related_action (ActionManager::get_action (X_("Tracker"), X_("toggle-playhead"), false));
+	playhead_button.show ();
+	mr->pack_start (playhead_button, false, false);
 
 	// Jump to next
 	jump_separator.show ();
@@ -345,7 +345,7 @@ MainToolbar::setup_tooltips ()
 	overwrite_default_button.set_tooltip_text (_("MIDI input events overwrite default channel and velocity"));
 	overwrite_existing_button.set_tooltip_text (_("Input events overwrite existing channel, velocity and delay"));
 	overwrite_star_button.set_tooltip_text (_("Cell containing more than one event, i.e. displayed as ***, can be overwriten. Otherwise, they are read only, and only zooming in, till there is at most one event per cell, make them writable."));
-	sync_playhead_button.set_tooltip_text (_("Synchronize current row and playhead"));
+	playhead_button.set_tooltip_text (_("Synchronize current row and playhead"));
 	jump_button.set_tooltip_text (_("Jump to the next event on the same row or column while moving the cursor or step editing. If no such event exist, then fallback to regular movement."));
 	wrap_button.set_tooltip_text (_("Wrap vertical move"));
 	stationary_button.set_tooltip_text (_("Keep the current row vertically centered while the cursor moves"));
@@ -410,7 +410,7 @@ MainToolbar::register_actions ()
 	ActionManager::register_toggle_action (tracker_actions, X_("toggle-overwrite-default"), _("Toggle Overwrite Default"), sigc::slot<void> ());
 	ActionManager::register_toggle_action (tracker_actions, X_("toggle-overwrite-existing"), _("Toggle Overwrite Existing"), sigc::slot<void> ());
 	ActionManager::register_toggle_action (tracker_actions, X_("toggle-overwrite-star"), _("Toggle Overwrite ***"), sigc::slot<void> ());
-	ActionManager::register_toggle_action (tracker_actions, X_("toggle-sync-playhead"), _("Toggle Sync Playhead"), sigc::bind (sigc::ptr_fun (&MainToolbar::call_instance_method), &MainToolbar::toggle_sync_playhead));
+	ActionManager::register_toggle_action (tracker_actions, X_("toggle-playhead"), _("Toggle Playhead"), sigc::bind (sigc::ptr_fun (&MainToolbar::call_instance_method), &MainToolbar::toggle_playhead));
 	ActionManager::register_toggle_action (tracker_actions, X_("toggle-jump"), _("Toggle Jump"), sigc::slot<void> ());
 	ActionManager::register_toggle_action (tracker_actions, X_("toggle-wrap"), _("Toggle Wrap"), sigc::slot<void> ());
 	ActionManager::register_toggle_action (tracker_actions, X_("toggle-stationary"), _("Toggle Stationary"), sigc::bind (sigc::ptr_fun (&MainToolbar::call_instance_method), &MainToolbar::toggle_stationary));
@@ -448,6 +448,7 @@ MainToolbar::register_actions ()
 	// New defaults for existing user key files (see
 	// ensure_default_tracker_binding()).
 	ensure_default_tracker_binding (bindings, "Tracker/toggle-stationary", "Secondary-f");
+	ensure_default_tracker_binding (bindings, "Tracker/toggle-playhead", "Secondary-p");
 	ensure_default_tracker_binding (bindings, "Tracker/interpolate", "Primary-l");
 
 	// Rows-per-beat used to be Primary-r/Primary-Tertiary-r, which conflicted
@@ -544,9 +545,9 @@ MainToolbar::toggle_step_edit ()
 }
 
 void
-MainToolbar::toggle_sync_playhead ()
+MainToolbar::toggle_playhead ()
 {
-	if (sync_playhead ()) {
+	if (playhead ()) {
 		tracker_editor.grid.connect_clock ();
 	} else {
 		tracker_editor.grid.disconnect_clock ();
@@ -661,7 +662,7 @@ MainToolbar::build_clipboard_menu ()
 		{ "toggle-overwrite-default", S_("Overwrite Default") },
 		{ "toggle-overwrite-existing", S_("Overwrite Existing") },
 		{ "toggle-overwrite-star", S_("Overwrite ***") },
-		{ "toggle-sync-playhead", S_("Sync Playhead") },
+		{ "toggle-playhead", S_("Playhead") },
 		{ "toggle-jump", S_("Jump") },
 		{ "toggle-wrap", S_("Wrap") },
 		{ "toggle-stationary", S_("Stationary") },
