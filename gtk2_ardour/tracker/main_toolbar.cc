@@ -674,14 +674,8 @@ MainToolbar::build_clipboard_menu ()
 			continue;
 		}
 
-		Gtk::MenuItem* item = Gtk::manage (act->create_menu_item ());
-		item->set_label (mode_items[i].label);
-		act->set_accel_group (ActionManager::ui_manager->get_accel_group ());
-
-		// Give the item the same accel path as its action so that its shortcut is
-		// shown right-aligned, after refreshing the AccelMap entry from the current
-		// binding so that the hint reflects any change made in the Keyboard Shortcuts
-		// window.
+		// Refresh the AccelMap entry from the current binding so that the hint
+		// reflects any change made in the Keyboard Shortcuts window.
 		if (bindings) {
 			Gtkmm2ext::Bindings::Operation op;
 			Gtkmm2ext::KeyboardKey key = bindings->get_binding_for_action (act, op);
@@ -689,6 +683,18 @@ MainToolbar::build_clipboard_menu ()
 				Gtk::AccelMap::change_entry (act->get_accel_path (), key.key (), (Gdk::ModifierType) key.state (), true);
 			}
 		}
+
+		// Install the accel group *before* creating the item.  Creating a menu
+		// item connects the action's accelerator to that group (see
+		// gtk_menu_item_set_related_action()), and the accel label can only show
+		// the shortcut hint once that connection exists.
+		act->set_accel_group (ActionManager::ui_manager->get_accel_group ());
+
+		Gtk::MenuItem* item = Gtk::manage (act->create_menu_item ());
+		item->set_label (mode_items[i].label);
+
+		// Give the item the same accel path as its action so that its shortcut is
+		// shown right-aligned.
 		item->set_accel_path (act->get_accel_path ());
 
 		item->show ();
