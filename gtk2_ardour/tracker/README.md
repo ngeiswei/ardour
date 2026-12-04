@@ -43,8 +43,6 @@ A documentation can be found [here](DOCUMENTATION.md).
 
 ## TODO
 
-- [ ] Harmonize follow and stationary playhead to follow Ardour's names and
-      maybe shortcut keys
 - [ ] Have the playhead move only stop notes coming from the tracks, not the
       notes coming from midi input
 - [ ] What to do when playing and step editing is on?
