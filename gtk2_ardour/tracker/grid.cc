@@ -3018,6 +3018,8 @@ Grid::unset_underline_current_step_edit_note_cell ()
 	case TrackerColumn::NoteType::CHANNEL: {
 		std::string val_str = row[columns->channel[mti][cgi]];
 		if (is_blank (val_str)) {
+			// Nothing was underlined, but drop any stale attribute anyway
+			row[columns->_channel_attributes[mti][cgi]] = Pango::AttrList ();
 			break;
 		}
 		row[columns->channel[mti][cgi]] = TrackerUtils::int_unpad (val_str, base ());
@@ -3027,6 +3029,8 @@ Grid::unset_underline_current_step_edit_note_cell ()
 	case TrackerColumn::NoteType::VELOCITY: {
 		std::string val_str = row[columns->velocity[mti][cgi]];
 		if (is_blank (val_str)) {
+			// Nothing was underlined, but drop any stale attribute anyway
+			row[columns->_velocity_attributes[mti][cgi]] = Pango::AttrList ();
 			break;
 		}
 		row[columns->velocity[mti][cgi]] = TrackerUtils::int_unpad (val_str, base ());
@@ -5430,10 +5434,13 @@ Grid::skip_automation_stars (int row_idx, int mti, int mri, int cgi) const
 bool
 Grid::is_blank (const std::string& str)
 {
-	// Undefined cells (outside a region, or in an inter-region gap) are
-	// rendered with an empty string, so make sure not to call back() on an
-	// empty string (that is undefined behaviour).
-	return !str.empty () && str.back () == blank_char;
+	/* No value in this cell.  Undefined cells (outside a region, or in an
+	 * inter-region gap) are rendered with an empty string, and defined but
+	 * empty cells with a string of blank_char.  Both must count as blank,
+	 * otherwise the step-edit underline code would treat the empty string as
+	 * a number and pad it into "0" when the cursor lands on such a cell.
+	 */
+	return str.empty () || str.back () == blank_char;
 }
 
 void
