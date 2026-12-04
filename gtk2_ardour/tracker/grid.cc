@@ -3687,7 +3687,7 @@ Grid::scroll_to_current_row ()
 		return;
 	}
 
-	if (follow ()) {
+	if (stationary ()) {
 		// Center the current row.  GTK clamps the destination, so the first
 		// and last rows stay at the top/bottom, and nothing scrolls when the
 		// whole grid fits in the viewport.
@@ -6040,9 +6040,9 @@ Grid::jump() const
 }
 
 bool
-Grid::follow() const
+Grid::stationary() const
 {
-	return tracker_editor.main_toolbar.follow ();
+	return tracker_editor.main_toolbar.stationary ();
 }
 
 bool

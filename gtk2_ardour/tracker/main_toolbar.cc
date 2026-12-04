@@ -322,14 +322,14 @@ MainToolbar::setup_layout ()
 	wrap_button.show ();
 	mr->pack_start (wrap_button, false, false);
 
-	// Follow the current row, keeping it vertically centered
-	follow_separator.show ();
-	mr->pack_start (follow_separator, false, false);
-	follow_button.set_name ("mouse mode button");
-	follow_button.set_text (S_("Follow"));
-	follow_button.set_related_action (ActionManager::get_action (X_("Tracker"), X_("toggle-follow"), false));
-	follow_button.show ();
-	mr->pack_start (follow_button, false, false);
+	// Stationarily follow the current row, keeping it vertically centered
+	stationary_separator.show ();
+	mr->pack_start (stationary_separator, false, false);
+	stationary_button.set_name ("mouse mode button");
+	stationary_button.set_text (S_("Stationary"));
+	stationary_button.set_related_action (ActionManager::get_action (X_("Tracker"), X_("toggle-stationary"), false));
+	stationary_button.show ();
+	mr->pack_start (stationary_button, false, false);
 
 	mr->show ();
 	pack_start (*mr, false, false);
@@ -348,7 +348,7 @@ MainToolbar::setup_tooltips ()
 	sync_playhead_button.set_tooltip_text (_("Synchronize current row and playhead"));
 	jump_button.set_tooltip_text (_("Jump to the next event on the same row or column while moving the cursor or step editing. If no such event exist, then fallback to regular movement."));
 	wrap_button.set_tooltip_text (_("Wrap vertical move"));
-	follow_button.set_tooltip_text (_("Keep the current row vertically centered while the cursor moves"));
+	stationary_button.set_tooltip_text (_("Keep the current row vertically centered while the cursor moves"));
 	octave_spinner.set_tooltip_text (_("Default octave"));
 	channel_spinner.set_tooltip_text (_("Default channel"));
 	velocity_spinner.set_tooltip_text (_("Default velocity"));
@@ -413,7 +413,7 @@ MainToolbar::register_actions ()
 	ActionManager::register_toggle_action (tracker_actions, X_("toggle-sync-playhead"), _("Toggle Sync Playhead"), sigc::bind (sigc::ptr_fun (&MainToolbar::call_instance_method), &MainToolbar::toggle_sync_playhead));
 	ActionManager::register_toggle_action (tracker_actions, X_("toggle-jump"), _("Toggle Jump"), sigc::slot<void> ());
 	ActionManager::register_toggle_action (tracker_actions, X_("toggle-wrap"), _("Toggle Wrap"), sigc::slot<void> ());
-	ActionManager::register_toggle_action (tracker_actions, X_("toggle-follow"), _("Toggle Follow"), sigc::bind (sigc::ptr_fun (&MainToolbar::call_instance_method), &MainToolbar::toggle_follow));
+	ActionManager::register_toggle_action (tracker_actions, X_("toggle-stationary"), _("Toggle Stationary"), sigc::bind (sigc::ptr_fun (&MainToolbar::call_instance_method), &MainToolbar::toggle_stationary));
 	ActionManager::register_toggle_action (tracker_actions, X_("toggle-hex"), _("Toggle Hexadecimal"), sigc::bind (sigc::ptr_fun (&MainToolbar::call_instance_method), &MainToolbar::toggle_hex));
 
 	// Preserve the tracker's original defaults.
@@ -447,7 +447,7 @@ MainToolbar::register_actions ()
 
 	// New defaults for existing user key files (see
 	// ensure_default_tracker_binding()).
-	ensure_default_tracker_binding (bindings, "Tracker/toggle-follow", "Secondary-f");
+	ensure_default_tracker_binding (bindings, "Tracker/toggle-stationary", "Secondary-f");
 	ensure_default_tracker_binding (bindings, "Tracker/interpolate", "Primary-l");
 
 	// Rows-per-beat used to be Primary-r/Primary-Tertiary-r, which conflicted
@@ -554,9 +554,9 @@ MainToolbar::toggle_sync_playhead ()
 }
 
 void
-MainToolbar::toggle_follow ()
+MainToolbar::toggle_stationary ()
 {
-	if (follow ()) {
+	if (stationary ()) {
 		// Center the current row immediately, without waiting for the next
 		// cursor move.
 		tracker_editor.grid.scroll_to_current_row ();
@@ -664,7 +664,7 @@ MainToolbar::build_clipboard_menu ()
 		{ "toggle-sync-playhead", S_("Sync Playhead") },
 		{ "toggle-jump", S_("Jump") },
 		{ "toggle-wrap", S_("Wrap") },
-		{ "toggle-follow", S_("Follow") },
+		{ "toggle-stationary", S_("Stationary") },
 	};
 
 	for (size_t i = 0; i < sizeof (mode_items) / sizeof (mode_items[0]); ++i) {
