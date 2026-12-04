@@ -451,6 +451,7 @@
     <ColorAlias name="time stretch fill" alias="theme:contrasting less"/>
     <ColorAlias name="time stretch outline" alias="widget:gray"/>
     <ColorAlias name="track separator" alias="neutral:backgroundest"/>
+    <ColorAlias name="tracker editor: preview row" alias="alert:orange"/>
     <ColorAlias name="tracknumber label: fill" alias="theme:bg"/>
     <ColorAlias name="tracknumber label: fill active" alias="neutral:background2"/>
     <ColorAlias name="tracknumber label: led active" alias="alert:red"/>
