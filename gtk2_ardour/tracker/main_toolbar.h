@@ -105,6 +105,9 @@ public:
 	/** Interpolate the values in the current subgrid selection. */
 	void interpolate ();
 
+	/** Audition the current row of the grid (see Grid::preview_row()). */
+	void preview_row ();
+
 	/** Keep the Interpolate action sensitive only when a subgrid is selected. */
 	void update_interpolate_sensitivity ();
 

@@ -445,11 +445,15 @@ MainToolbar::register_actions ()
 	ActionManager::register_action (tracker_actions, X_("paste-overlay"), _("Paste Overlay"), sigc::bind (sigc::ptr_fun (&MainToolbar::call_instance_method), &MainToolbar::paste_overlay));
 	ActionManager::register_action (tracker_actions, X_("interpolate"), _("Interpolate"), sigc::bind (sigc::ptr_fun (&MainToolbar::call_instance_method), &MainToolbar::interpolate));
 
+	// Auditioning
+	ActionManager::register_action (tracker_actions, X_("preview-row"), _("Preview Current Row"), sigc::bind (sigc::ptr_fun (&MainToolbar::call_instance_method), &MainToolbar::preview_row));
+
 	// New defaults for existing user key files (see
 	// ensure_default_tracker_binding()).
 	ensure_default_tracker_binding (bindings, "Tracker/toggle-stationary", "Secondary-f");
 	ensure_default_tracker_binding (bindings, "Tracker/toggle-playhead", "Secondary-p");
 	ensure_default_tracker_binding (bindings, "Tracker/interpolate", "Primary-l");
+	ensure_default_tracker_binding (bindings, "Tracker/preview-row", "Primary-Return");
 
 	// Rows-per-beat used to be Primary-r/Primary-Tertiary-r, which conflicted
 	// with the main editor's redo shortcut.  Move the old default out of the
@@ -598,6 +602,12 @@ void
 MainToolbar::interpolate ()
 {
 	tracker_editor.grid.interpolate_selection ();
+}
+
+void
+MainToolbar::preview_row ()
+{
+	tracker_editor.grid.preview_row ();
 }
 
 void

@@ -148,6 +148,9 @@ Grid::~Grid ()
 {
 	_redisplay_idle.disconnect ();
 	_row_height_idle.disconnect ();
+	// Release any notes still held by a row preview, so nothing is left
+	// sounding on the instrument.
+	end_row_preview ();
 	disconnect_clock ();
 }
 
@@ -4643,6 +4646,179 @@ Grid::send_live_midi_event (int mti, const uint8_t* buf)
 	}
 
 	pattern.tps[mti]->midi_track ()->write_immediate_event (Evoral::LIVE_MIDI_EVENT, 3, buf);
+}
+
+void
+Grid::preview_row ()
+{
+	if (!tracker_editor.session) {
+		return;
+	}
+
+	// Stop whatever a previous preview may still have scheduled or sounding,
+	// so that pressing the shortcut again starts the row afresh.
+	end_row_preview ();
+
+	// The cursor position and the note lookups below read from the pattern,
+	// so make sure a redisplay coalesced from a recent edit has been applied.
+	flush_pending_redisplay ();
+
+	if (!is_current_row_defined ()) {
+		return;
+	}
+
+	int const row_idx = current_row_idx;
+
+	// The time span of the row, and where each note falls inside it, are
+	// derived from the tempo map, so tempo changes are honoured.
+	samplepos_t const row_start = pattern.sample_at_row (row_idx);
+	samplepos_t const row_end = pattern.sample_at_row (row_idx + 1);
+	samplepos_t const row_len = row_end - row_start;
+
+	if (row_len <= 0) {
+		return;
+	}
+
+	double const sample_rate = tracker_editor.session->sample_rate ();
+
+	// Play everything visible on this row.  Iterating over the allocated
+	// note columns and testing their visibility means hidden note columns
+	// (disabled track, "visible note" button off, non-MIDI track) are
+	// skipped, which matches what the user actually sees.
+	for (size_t mti = 0; mti < note_colnums.size () && mti < pattern.tps.size (); ++mti) {
+
+		TrackPattern* tp = pattern.tps[mti].get ();
+
+		if (!tp->enabled || !tp->is_midi_track_pattern ()) {
+			continue;
+		}
+
+		int const mri = pattern.to_mri (row_idx, mti);
+		if (mri < 0) {
+			// No region of that track covers this row
+			continue;
+		}
+
+		MidiNotesPattern const & mnp (pattern.midi_notes_pattern (mti, mri));
+
+		for (size_t cgi = 0; cgi < note_colnums[mti].size () && cgi < mnp.on_notes.size (); ++cgi) {
+
+			if (!is_visible (note_colnums[mti][cgi])) {
+				continue;
+			}
+
+			// All the notes displayed in that cell, not just the first one:
+			// a cell that shows *** can hold several simultaneous notes.
+			RowToNotesRange const notes = pattern.on_notes_range (row_idx, mti, mri, cgi);
+
+			for (RowToNotes::const_iterator n = notes.first; n != notes.second; ++n) {
+
+				NotePtr const & note (n->second);
+
+				// Offsets of the note relative to the start of the row, taken
+				// from its actual time rather than from the row it happens to
+				// be displayed on: this is what the delay column shows.
+				int const on_ticks = (int) pattern.region_relative_delay_ticks (note->time (), row_idx, mti, mri);
+				int const off_ticks = (int) pattern.region_relative_delay_ticks (note->end_time (), row_idx, mti, mri);
+
+				samplepos_t on_offset = pattern.sample_at_row (row_idx, on_ticks) - row_start;
+				samplepos_t off_offset = pattern.sample_at_row (row_idx, off_ticks) - row_start;
+
+				if (on_offset < 0) {
+					// The note is displayed on this row but starts slightly
+					// before it: play it right away.
+					on_offset = 0;
+				}
+
+				// Nothing outlives the row: notes held beyond it are released
+				// when the row ends.
+				if (off_offset > row_len) {
+					off_offset = row_len;
+				}
+
+				if (on_offset >= row_len || off_offset <= on_offset) {
+					// Outside the row, or no audible length
+					continue;
+				}
+
+				PreviewNote pn;
+				pn.mti = mti;
+				pn.pitch = note->note ();
+				pn.channel = note->channel ();
+				pn.velocity = note->velocity ();
+
+				schedule_preview_note (pn,
+				                       1000.0 * (double) on_offset / sample_rate,
+				                       1000.0 * (double) off_offset / sample_rate);
+			}
+		}
+	}
+}
+
+void
+Grid::schedule_preview_note (PreviewNote const & pn, double on_ms, double off_ms)
+{
+	if (on_ms <= 0.0) {
+		start_preview_note (pn);
+	} else {
+		_preview_connections.push_back (
+			Glib::signal_timeout ().connect ([this, pn] () { start_preview_note (pn); return false; },
+			                                 (guint) (on_ms + 0.5)));
+	}
+
+	_preview_connections.push_back (
+		Glib::signal_timeout ().connect ([this, pn] () { stop_preview_note (pn); return false; },
+		                                 (guint) (off_ms + 0.5)));
+}
+
+void
+Grid::start_preview_note (PreviewNote const & pn)
+{
+	uint8_t event[3];
+
+	event[0] = (MIDI_CMD_NOTE_ON | pn.channel);
+	event[1] = pn.pitch;
+	event[2] = pn.velocity;
+	send_live_midi_event (pn.mti, event);
+
+	_preview_notes.push_back (pn);
+}
+
+void
+Grid::stop_preview_note (PreviewNote const & pn)
+{
+	for (std::vector<PreviewNote>::iterator i = _preview_notes.begin (); i != _preview_notes.end (); ++i) {
+		if (i->mti == pn.mti && i->pitch == pn.pitch && i->channel == pn.channel) {
+			_preview_notes.erase (i);
+			break;
+		}
+	}
+
+	uint8_t event[3];
+
+	event[0] = (MIDI_CMD_NOTE_OFF | pn.channel);
+	event[1] = pn.pitch;
+	event[2] = 0;
+	send_live_midi_event (pn.mti, event);
+}
+
+void
+Grid::end_row_preview ()
+{
+	for (std::vector<sigc::connection>::iterator c = _preview_connections.begin (); c != _preview_connections.end (); ++c) {
+		c->disconnect ();
+	}
+	_preview_connections.clear ();
+
+	for (std::vector<PreviewNote>::const_iterator i = _preview_notes.begin (); i != _preview_notes.end (); ++i) {
+		uint8_t event[3];
+
+		event[0] = (MIDI_CMD_NOTE_OFF | i->channel);
+		event[1] = i->pitch;
+		event[2] = 0;
+		send_live_midi_event (i->mti, event);
+	}
+	_preview_notes.clear ();
 }
 
 void

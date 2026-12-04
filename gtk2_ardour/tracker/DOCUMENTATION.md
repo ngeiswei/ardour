@@ -118,6 +118,16 @@ a cell being edited).
 | `Ctrl+Shift+V` | Paste overlay (paste without clearing existing content) |
 | `Ctrl+L` | Interpolate the selected subgrid |
 
+### Auditioning
+
+| Shortcut | Action |
+|----------|--------|
+| `Ctrl+Enter` | Preview the current row |
+
+**Preview the current row** plays every note shown on the row under the cursor,
+in all visible note columns, and releases them when the row ends.  Hidden note
+columns are skipped so what is heard matches what is displayed.
+
 ### Interpolation
 
 The **Interpolate** entry in the popup menu linearly interpolates the numeric

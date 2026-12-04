@@ -211,6 +211,16 @@ public:
 	// Set pattern rows_per_beat
 	void set_rows_per_beat (uint16_t rpb, bool refresh=false);
 
+	/** Audition the row under the cursor.
+	 *
+	 * Play every note that is displayed on the current row (in all visible
+	 * note columns), respecting each note's offset within the row, and
+	 * release each one at its own end or at the end of the row, whichever
+	 * comes first.  In other words the row is played as it would sound
+	 * during playback, then cut off when the row is over.
+	 */
+	void preview_row ();
+
 	void redisplay_grid ();
 	void redisplay_grid_direct_call ();
 	void redisplay_grid_connect_call ();
@@ -573,6 +583,23 @@ private:
 	void play_note (int mti, uint8_t pitch, uint8_t ch, uint8_t vel);
 	void release_note (int mti, uint8_t pitch);
 	void send_live_midi_event (int mti, const uint8_t* buf);
+
+	// Row preview (see preview_row()).  This deliberately keeps its own note
+	// state instead of using _note_tracker, so that a preview in progress
+	// cannot interfere with notes held from the keyboard or step editing.
+	struct PreviewNote {
+		int     mti;
+		uint8_t pitch;
+		uint8_t channel;
+		uint8_t velocity;
+	};
+
+	// Schedule the note-on and note-off of a preview note, on_ms/off_ms
+	// being offsets from the start of the row.
+	void schedule_preview_note (const PreviewNote& pn, double on_ms, double off_ms);
+	void start_preview_note (const PreviewNote& pn);
+	void stop_preview_note (const PreviewNote& pn);
+	void end_row_preview ();
 
 	// Set current cursor
 	void set_current_cursor (int row_idx, Gtk::TreeViewColumn* col, bool set_playhead=false);
@@ -1035,6 +1062,12 @@ private:
 	//
 	// TODO: maybe make sure that it is thread safe.
 	std::stack<int> skip_follow_playhead;
+
+	// Notes currently sounding because of preview_row(), and the pending
+	// timeouts of the current preview (note-ons and note-offs still to be
+	// delivered).
+	std::vector<PreviewNote>      _preview_notes;
+	std::vector<sigc::connection> _preview_connections;
 
 	// Channel-aware state of notes held during step/chord entry.  Counting
 	// voices also handles repeated pitches correctly.
