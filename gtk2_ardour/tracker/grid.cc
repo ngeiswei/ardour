@@ -122,6 +122,7 @@ Grid::Grid (TrackerEditor& te)
 	, _force_full_redisplay (false)
 	, _fresh_rows (false)
 	, _left_right_separator_nrows (-1)
+	, _preview_row_idx (BasePattern::INVALID_ROW)
 	, _subgrid_selector (te)
 {
 	UIConfiguration::instance().ParameterChanged.connect (sigc::mem_fun (*this, &Grid::parameter_changed));
@@ -1511,6 +1512,19 @@ Grid::read_colors ()
 	read_color (current_row_color, current_row_color_str, "tracker editor: current row");
 	read_color (current_edit_row_color, current_edit_row_color_str, "tracker editor: current edit row");
 	read_color (selection_color, selection_color_str, "tracker editor: selection");
+
+	/* The colour the auditioned row is painted with.  Themes shipped with
+	 * Ardour define it as "tracker editor: preview row"; a user-customized
+	 * colour file written before that alias existed does not, in which case
+	 * fall back to orange instead of UIConfiguration's random colour for
+	 * unknown names.
+	 */
+	bool preview_row_color_missing = false;
+	preview_row_color = UIConfiguration::instance ().color ("tracker editor: preview row", &preview_row_color_missing);
+	if (preview_row_color_missing) {
+		preview_row_color = Gtkmm2ext::rgba_to_color (1.0, 0.65, 0.0, 1.0);
+	}
+	preview_row_color_str = TrackerUtils::color_to_string (preview_row_color);
 }
 
 void
@@ -1758,6 +1772,11 @@ Grid::redisplay_grid ()
 	// Thaw the window frozen at the top of redisplay_grid().
 	if (window) {
 		window->thaw_updates ();
+	}
+
+	// Keep the audition highlight on top of the rows just repainted.
+	if (_preview_row_idx != BasePattern::INVALID_ROW) {
+		show_preview_row (_preview_row_idx);
 	}
 
 	// Region boundaries may have moved: refresh the overlay.
@@ -2115,12 +2134,18 @@ Grid::is_valid_automation_column (int mti, int cgi) const
 void
 Grid::redisplay_current_row_background ()
 {
-	if (current_row_idx != BasePattern::INVALID_ROW) {
-		const std::string& color = step_edit() ?
-			current_edit_row_color_str
-			: current_row_color_str;
-		redisplay_row_background_color (current_row, current_row_idx, color);
+	if (current_row_idx == BasePattern::INVALID_ROW) {
+		return;
 	}
+
+	/* The row being auditioned overrides the current row colour, so the
+	 * feedback survives the cursor moving back onto it.
+	 */
+	const std::string& color = (current_row_idx == _preview_row_idx) ?
+		preview_row_color_str :
+		(step_edit() ? current_edit_row_color_str : current_row_color_str);
+
+	redisplay_row_background_color (current_row, current_row_idx, color);
 }
 
 void
@@ -2331,7 +2356,17 @@ Grid::redisplay_cell_background (int row_idx, int col_idx)
 void
 Grid::redisplay_row_background (Gtk::TreeModel::Row& row, int row_idx)
 {
-	if (row_idx != BasePattern::INVALID_ROW) {
+	if (row_idx == BasePattern::INVALID_ROW) {
+		return;
+	}
+
+	/* The row being auditioned keeps its preview colour until the audition is
+	 * over, even when it is repainted in the meantime (moving the cursor,
+	 * following the playhead, ...).
+	 */
+	if (row_idx == _preview_row_idx) {
+		redisplay_row_background_color (row, row_idx, preview_row_color_str);
+	} else {
 		redisplay_row_background_color (row, row_idx, row[columns->_background_color]);
 	}
 }
@@ -4649,6 +4684,49 @@ Grid::send_live_midi_event (int mti, const uint8_t* buf)
 }
 
 void
+Grid::show_preview_row (int row_idx)
+{
+	Gtk::TreeModel::Row row = to_row (row_idx);
+
+	if (!row) {
+		return;
+	}
+
+	_preview_row_idx = row_idx;
+	redisplay_row_background_color (row, row_idx, preview_row_color_str);
+}
+
+void
+Grid::hide_preview_row ()
+{
+	if (_preview_row_idx == BasePattern::INVALID_ROW) {
+		return;
+	}
+
+	int const row_idx = _preview_row_idx;
+	_preview_row_idx = BasePattern::INVALID_ROW;
+
+	Gtk::TreeModel::Row row = to_row (row_idx);
+
+	if (!row) {
+		return;
+	}
+
+	/* Restore the normal (beat/bar) background of the row, then the current
+	 * row colour, the cursor cell and any subgrid selection that the repaint
+	 * above may have wiped.
+	 */
+	redisplay_row_background (row, row_idx);
+
+	if (row_idx == current_row_idx) {
+		redisplay_current_row_background ();
+		redisplay_current_cursor ();
+	}
+
+	redisplay_selection ();
+}
+
+void
 Grid::preview_row ()
 {
 	if (!tracker_editor.session) {
@@ -4680,6 +4758,10 @@ Grid::preview_row ()
 	}
 
 	double const sample_rate = tracker_editor.session->sample_rate ();
+
+	// Number of notes actually scheduled, to know whether anything is going
+	// to be heard (and thus whether the row should light up at all).
+	size_t scheduled = 0;
 
 	// Play everything visible on this row.  Iterating over the allocated
 	// note columns and testing their visibility means hidden note columns
@@ -4750,9 +4832,25 @@ Grid::preview_row ()
 				schedule_preview_note (pn,
 				                       1000.0 * (double) on_offset / sample_rate,
 				                       1000.0 * (double) off_offset / sample_rate);
+				scheduled++;
 			}
 		}
 	}
+
+	if (scheduled == 0) {
+		return;
+	}
+
+	// Light up the row for the duration of the audition.
+	show_preview_row (row_idx);
+
+	// End the audition (and with it the highlight) when the row is over.  All
+	// note-offs scheduled above happen at or before that point, and the last
+	// timer created wins when two of them fall on the same millisecond, so
+	// this one runs last.
+	_preview_connections.push_back (
+		Glib::signal_timeout ().connect ([this] () { end_row_preview (); return false; },
+		                                 (guint) (1000.0 * (double) row_len / sample_rate + 0.5)));
 }
 
 void
@@ -4819,6 +4917,8 @@ Grid::end_row_preview ()
 		send_live_midi_event (i->mti, event);
 	}
 	_preview_notes.clear ();
+
+	hide_preview_row ();
 }
 
 void

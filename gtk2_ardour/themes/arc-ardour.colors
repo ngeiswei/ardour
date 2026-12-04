@@ -463,6 +463,7 @@
     <ColorAlias name="time stretch fill" alias="arc-blue"/>
     <ColorAlias name="time stretch outline" alias="arc-gray"/>
     <ColorAlias name="track separator" alias="arc-background-dark"/>
+    <ColorAlias name="tracker editor: preview row" alias="alert:orange"/>
     <ColorAlias name="tracknumber label: fill" alias="arc-background"/>
     <ColorAlias name="tracknumber label: fill active" alias="arc-background-light"/>
     <ColorAlias name="tracknumber label: led active" alias="arc-red"/>

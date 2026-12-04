@@ -601,6 +601,10 @@ private:
 	void stop_preview_note (const PreviewNote& pn);
 	void end_row_preview ();
 
+	// Light up the row being auditioned, and restore it afterwards.
+	void show_preview_row (int row_idx);
+	void hide_preview_row ();
+
 	// Set current cursor
 	void set_current_cursor (int row_idx, Gtk::TreeViewColumn* col, bool set_playhead=false);
 	void set_current_cursor (const Gtk::TreeModel::Path& path, Gtk::TreeViewColumn* col, bool set_playhead=false);
@@ -999,6 +1003,7 @@ private:
 	Gtkmm2ext::Color current_row_color;
 	Gtkmm2ext::Color current_edit_row_color;
 	Gtkmm2ext::Color selection_color;
+	Gtkmm2ext::Color preview_row_color;
 
 	// Precomputed #rrggbb strings for the colors above.  Cell rendering uses
 	// these directly instead of converting a color for every cell.
@@ -1012,6 +1017,7 @@ private:
 	std::string current_row_color_str;
 	std::string current_edit_row_color_str;
 	std::string selection_color_str;
+	std::string preview_row_color_str;
 
 	// Keep track of phenomenal differences between prev_pattern and pattern so
 	// speed up redisplay_grid
@@ -1063,11 +1069,12 @@ private:
 	// TODO: maybe make sure that it is thread safe.
 	std::stack<int> skip_follow_playhead;
 
-	// Notes currently sounding because of preview_row(), and the pending
+	// Notes currently sounding because of preview_row(), the pending
 	// timeouts of the current preview (note-ons and note-offs still to be
-	// delivered).
+	// delivered), and the row highlighted while it is auditioned.
 	std::vector<PreviewNote>      _preview_notes;
 	std::vector<sigc::connection> _preview_connections;
+	int                           _preview_row_idx;
 
 	// Channel-aware state of notes held during step/chord entry.  Counting
 	// voices also handles repeated pitches correctly.
