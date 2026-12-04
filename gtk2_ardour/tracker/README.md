@@ -54,4 +54,3 @@ A documentation can be found [here](DOCUMENTATION.md).
 - [ ] Add piano keyboard display (see gtk_pianokeyboard.h)
 - [ ] Support layered regions
 - [ ] Maybe only have Octave, Ch, Vel in main toolbar is there is a midi track
-- [ ] Add play a line by pressing Ctrl+Enter or so
