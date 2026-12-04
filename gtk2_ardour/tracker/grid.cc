@@ -2424,7 +2424,7 @@ Grid::redisplay_current_row ()
 {
 	int current_row_idx_from_beats = pattern.row_at_beats (current_beats);
 	if (is_current_cursor_defined ()) {
-		set_current_cursor (current_row_idx_from_beats, current_col);
+		set_current_cursor (current_row_idx_from_beats, current_col, false, false);
 	} else {
 		set_current_row (current_row_idx_from_beats);
 	}
@@ -4926,15 +4926,15 @@ Grid::end_row_preview ()
 }
 
 void
-Grid::set_current_cursor (int row_idx, TreeViewColumn* col, bool set_playhead)
+Grid::set_current_cursor (int row_idx, TreeViewColumn* col, bool set_playhead, bool range_select_allowed)
 {
 	if (row_idx != BasePattern::INVALID_ROW) {
-		set_current_cursor (to_path (row_idx), col, set_playhead);
+		set_current_cursor (to_path (row_idx), col, set_playhead, range_select_allowed);
 	}
 }
 
 void
-Grid::set_current_cursor (const TreeModel::Path& path, TreeViewColumn* col, bool set_playhead)
+Grid::set_current_cursor (const TreeModel::Path& path, TreeViewColumn* col, bool set_playhead, bool range_select_allowed)
 {
 	// This reads the pattern (cell definitions, row ranges), so make sure a
 	// redisplay coalesced from the model signals of the edit that just
@@ -4957,8 +4957,11 @@ Grid::set_current_cursor (const TreeModel::Path& path, TreeViewColumn* col, bool
 	// only.  Vertical moves, playhead following and redisplays must not move
 	// the horizontal scrollbar.
 
-	// Set selector source or destination
-	set_selector (path, col);
+	// Set selector source or destination.  Programmatic cursor moves (a
+	// redisplay, the playhead dragging the cursor along) must not extend the
+	// subgrid selection just because the range-select modifier happens to be
+	// held, e.g. for a Ctrl+Shift shortcut.
+	set_selector (path, col, range_select_allowed);
 
 	// TODO: remove that when no longer necessary
 	// Align track toolbar
@@ -5090,11 +5093,11 @@ Grid::set_current_pos (int min_pos, int max_pos)
 }
 
 void
-Grid::set_selector (const TreeModel::Path& path, const TreeViewColumn* col)
+Grid::set_selector (const TreeModel::Path& path, const TreeViewColumn* col, bool range_select_allowed)
 {
 	int row_idx = to_row_index (path);
 	int col_idx = to_col_index (col);
-	if (is_range_select_modifier_down ()) {
+	if (range_select_allowed && is_range_select_modifier_down ()) {
 		_subgrid_selector.set_destination (row_idx, col_idx);
 	} else {
 		_subgrid_selector.set_source (row_idx, col_idx);
@@ -5366,7 +5369,7 @@ Grid::follow_playhead (Temporal::timepos_t pos)
 			int row_idx = pattern.row_at_time (pos);
 			if (row_idx != current_row_idx) {
 				if (is_cell_defined (row_idx, current_col)) {
-					set_current_cursor (row_idx, current_col, false);
+					set_current_cursor (row_idx, current_col, false, false);
 				} else {
 					set_current_row (row_idx, false);
 				}
