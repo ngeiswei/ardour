@@ -624,8 +624,8 @@ private:
 	// Check if jump is enabled
 	bool jump() const;
 
-	// Check if follow (keep the current row vertically centered) is enabled
-	bool follow() const;
+	// Check if stationary (keep the current row vertically centered) is enabled
+	bool stationary() const;
 
 	// Check whether a given column is editable. Note, due to technical reasons
 	// outside of our control col cannot be const.

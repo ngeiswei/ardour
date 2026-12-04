@@ -65,7 +65,7 @@ public:
 	/** Side effects for mode changes driven by toggle actions. */
 	void toggle_step_edit ();
 	void toggle_sync_playhead ();
-	void toggle_follow ();
+	void toggle_stationary ();
 	void toggle_hex ();
 
 	/** Current mode state, owned by the corresponding toggle action. */
@@ -77,7 +77,7 @@ public:
 	bool sync_playhead () const { return mode_active ("toggle-sync-playhead"); }
 	bool jump () const { return mode_active ("toggle-jump"); }
 	bool wrap () const { return mode_active ("toggle-wrap"); }
-	bool follow () const { return mode_active ("toggle-follow"); }
+	bool stationary () const { return mode_active ("toggle-stationary"); }
 	bool hex () const { return mode_active ("toggle-hex"); }
 
 	/** Adjust the spinner values and the rows-per-beat setting. */
@@ -169,8 +169,8 @@ public:
 	Gtk::VSeparator              wrap_separator;
 	ArdourWidgets::ArdourButton  wrap_button;
 
-	Gtk::VSeparator              follow_separator;
-	ArdourWidgets::ArdourButton  follow_button;
+	Gtk::VSeparator              stationary_separator;
+	ArdourWidgets::ArdourButton  stationary_button;
 
 	// Spinners
 	Gtk::VSeparator              octave_separator;
