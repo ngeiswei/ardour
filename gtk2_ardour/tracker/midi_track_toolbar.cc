@@ -40,7 +40,7 @@ using namespace Gtkmm2ext;
 using namespace ARDOUR;
 using namespace Tracker;
 
-MidiTrackToolbar::MidiTrackToolbar (TrackerEditor& te, MidiTrackPattern& mtp, int mti)
+MidiTrackToolbar::MidiTrackToolbar (TrackerEditor& te, MidiTrackPattern& mtp, MtiIdx mti)
 	: TrackToolbar (te, &mtp, mti)
 	, midi_track (mtp.midi_track)
 	, midi_track_pattern (mtp)
@@ -549,8 +549,8 @@ MidiTrackToolbar::show_existing_midi_automations ()
 	for (ParameterSetConstIt p = params.begin (); p != params.end (); ++p) {
 		IDParameter id_param (/* MIDI PBD::ID is 0*/ PBD::ID (0), *p);
 		Grid::IndexParamBimap::right_const_iterator it = grid.col2params[track_index].right.find (id_param);
-		int column = (it == grid.col2params[track_index].right.end ()) || (it->second == 0) ?
-			grid.add_midi_automation_column (track_index, *p) : it->second;
+		ColIdx column = (it == grid.col2params[track_index].right.end ()) || (it->second == 0) ?
+			grid.add_midi_automation_column (track_index, *p) : ColIdx (it->second);
 
 		// Still no column available, skip
 		if (column == 0) {
@@ -567,7 +567,7 @@ MidiTrackToolbar::hide_midi_automations ()
 	std::set<int> to_remove;
 	for (std::set<int>::iterator it = grid.visible_automation_columns.begin ();
 	     it != grid.visible_automation_columns.end (); ++it) {
-		int column = *it;
+		ColIdx column = *it;
 		Grid::IndexParamBimap::left_const_iterator c2p_it = grid.col2params[track_index].left.find (column);
 		if (c2p_it == grid.col2params[track_index].left.end ()) {
 			continue;

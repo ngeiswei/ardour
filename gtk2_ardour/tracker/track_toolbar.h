@@ -44,7 +44,7 @@ class ProcessorAutomationPattern;
 class TrackToolbar : public Gtk::HBox
 {
 public:
-	TrackToolbar (TrackerEditor& te, TrackPattern* tp, int mti);
+	TrackToolbar (TrackerEditor& te, TrackPattern* tp, MtiIdx mti);
 	~TrackToolbar ();
 
 	typedef std::map<Evoral::Parameter, Gtk::CheckMenuItem*> ParameterMenuMap;
@@ -120,7 +120,7 @@ private:
 	// Shared implementation of the show_existing_main_automations items:
 	// make the item reflect whether the automation is non-empty, then
 	// update the corresponding column visibility.
-	void show_existing_main_automation (Gtk::CheckMenuItem* item, const IDParameter& id_param, void (Grid::*update) (int));
+	void show_existing_main_automation (Gtk::CheckMenuItem* item, const IDParameter& id_param, void (Grid::*update) (MtiIdx));
 
 	// Shared implementation of the processor automation show/hide
 	// helpers.  When only_existing is true, only automations with content
@@ -132,7 +132,7 @@ private:
 	// is called, because set_active () can emit toggled, whose handler reads
 	// that member: it must never observe the item of the previously built
 	// (and already deleted) menu.
-	Gtk::CheckMenuItem* build_main_automation_menu_item (Gtk::Menu_Helpers::MenuList& items, const std::string& label, void (Grid::*update) (int), bool active, Gtk::CheckMenuItem*& slot);
+	Gtk::CheckMenuItem* build_main_automation_menu_item (Gtk::Menu_Helpers::MenuList& items, const std::string& label, void (Grid::*update) (MtiIdx), bool active, Gtk::CheckMenuItem*& slot);
 
 	// Refresh the check states of the persistent main automation items.
 	void refresh_main_automation_items ();

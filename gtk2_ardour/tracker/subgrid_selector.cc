@@ -58,7 +58,7 @@ SubgridSelector::SubgridSelector (TrackerEditor& te)
 }
 
 int
-SubgridSelector::next_data_col (int col_idx) const
+SubgridSelector::next_data_col (ColIdx col_idx) const
 {
 	int global_ncols = tracker_editor.grid.get_columns ().size ();
 	while (col_idx < global_ncols &&
@@ -69,7 +69,7 @@ SubgridSelector::next_data_col (int col_idx) const
 }
 
 void
-SubgridSelector::set_source (int row_idx, int col_idx)
+SubgridSelector::set_source (RowIdx row_idx, ColIdx col_idx)
 {
 	src_row_idx = row_idx;
 	src_col_idx = col_idx;
@@ -80,7 +80,7 @@ SubgridSelector::set_source (int row_idx, int col_idx)
 }
 
 void
-SubgridSelector::set_destination (int row_idx, int col_idx)
+SubgridSelector::set_destination (RowIdx row_idx, ColIdx col_idx)
 {
 	if (!has_source ())
 		set_source (row_idx, col_idx);
@@ -137,18 +137,18 @@ SubgridSelector::clear_subgrid ()
 	// Maximum number of columns and rows in the pattern
 	int global_ncols = tracker_editor.grid.get_columns ().size ();
 	int global_nrows = tracker_editor.grid.pattern.global_nrows;
-	int top_row_idx = this->top_row_idx; // Mask attribute in case it changes
-	int bottom_row_idx = std::min (global_nrows, (int)reg.height + top_row_idx) - 1;
+	RowIdx top_row_idx = this->top_row_idx; // Mask attribute in case it changes
+	RowIdx bottom_row_idx = std::min (global_nrows, (int)reg.height + top_row_idx) - 1;
 
 	// Loop over columns, skipping uneditable or invisible ones
-	int col_idx = left_col_idx;
+	ColIdx col_idx = left_col_idx;
 	for (unsigned rgtr_col_idx = 0; rgtr_col_idx < reg.width; rgtr_col_idx++, col_idx++) {
 		// Column does not hold data or is not visible, skip it
 		col_idx = next_data_col (col_idx);
 		if (global_ncols <= col_idx) break; // Avoid horizontal overflow
 
 		// Paste empty cells
-		for (int row_idx = top_row_idx; row_idx <= bottom_row_idx; row_idx++) {
+		for (RowIdx row_idx = top_row_idx; row_idx <= bottom_row_idx; row_idx++) {
 			tracker_editor.grid.set_cell_content(row_idx, col_idx, "", ColumnContentType::EMPTY);
 		}
 	}
@@ -165,12 +165,12 @@ SubgridSelector::copy ()
 		return;
 
 	// Set height
-	int top_row_idx = this->top_row_idx; // Mask attribute in case it changes
+	RowIdx top_row_idx = this->top_row_idx; // Mask attribute in case it changes
 	reg.height = (bottom_row_idx - top_row_idx) + 1;
 
 	// Fill register
 	unsigned rgtr_col_idx = 0;
-	for (int col_idx = left_col_idx; col_idx <= right_col_idx; col_idx++) {
+	for (ColIdx col_idx = left_col_idx; col_idx <= right_col_idx; col_idx++) {
 		// Column does not hold data, skip it
 		if (!tracker_editor.grid.is_editable (col_idx)) {
 			continue;
@@ -191,7 +191,7 @@ SubgridSelector::copy ()
 		Register::Column rgtr_col;
 		rgtr_col.type = col_type;
 		unsigned rgtr_row_idx = 0;
-		for (int row_idx = top_row_idx; row_idx <= bottom_row_idx; row_idx++) {
+		for (RowIdx row_idx = top_row_idx; row_idx <= bottom_row_idx; row_idx++) {
 			// Cell does not hold data, skip it
 			if (!tracker_editor.grid.is_cell_defined (row_idx, col_idx)) {
 				rgtr_row_idx++;
@@ -222,11 +222,11 @@ SubgridSelector::paste ()
 	// Maximum number of columns and rows in the pattern
 	int global_ncols = tracker_editor.grid.get_columns ().size ();
 	int global_nrows = tracker_editor.grid.pattern.global_nrows;
-	int top_row_idx = this->top_row_idx; // Mask attribute in case it changes
-	int bottom_row_idx = std::min (global_nrows, (int)reg.height + top_row_idx) - 1;
+	RowIdx top_row_idx = this->top_row_idx; // Mask attribute in case it changes
+	RowIdx bottom_row_idx = std::min (global_nrows, (int)reg.height + top_row_idx) - 1;
 
 	// Loop over columns, skipping uneditable or invisible ones
-	int col_idx = left_col_idx;
+	ColIdx col_idx = left_col_idx;
 	Register::Data::const_iterator rgtr_col_it = reg.data.begin ();
 	for (unsigned rgtr_col_idx = 0; rgtr_col_idx < reg.width; rgtr_col_idx++) {
 		// Column does not hold data or is not visible, skip it
@@ -235,7 +235,7 @@ SubgridSelector::paste ()
 
 		// Column has no record, paste empty cells
 		if (rgtr_col_it == reg.data.end () or rgtr_col_idx < rgtr_col_it->first) {
-			for (int row_idx = top_row_idx; row_idx <= bottom_row_idx; row_idx++) {
+			for (RowIdx row_idx = top_row_idx; row_idx <= bottom_row_idx; row_idx++) {
 				tracker_editor.grid.set_cell_content(row_idx, col_idx, "", ColumnContentType::EMPTY);
 			}
 			col_idx++;
@@ -256,7 +256,7 @@ SubgridSelector::paste ()
 		// Paste the column
 		const Register::ColumnData& col_data = reg_col.cells;
 		Register::ColumnData::const_iterator row_it = col_data.begin ();
-		for (int row_idx = top_row_idx; row_idx <= bottom_row_idx; ++row_it, row_idx++) {
+		for (RowIdx row_idx = top_row_idx; row_idx <= bottom_row_idx; ++row_it, row_idx++) {
 			// Paste empty cells between recorded values
 			while (row_it == col_data.end () or row_idx < (int)row_it->first + top_row_idx) {
 				tracker_editor.grid.set_cell_content(row_idx, col_idx, "", ColumnContentType::EMPTY);
@@ -283,13 +283,13 @@ SubgridSelector::paste_overlay ()
 	// Maximum number of columns and rows in the pattern
 	int global_ncols = tracker_editor.grid.get_columns ().size ();
 	int global_nrows = tracker_editor.grid.pattern.global_nrows;
-	int top_row_idx = this->top_row_idx; // Mask attribute in case it changes
+	RowIdx top_row_idx = this->top_row_idx; // Mask attribute in case it changes
 
 	// Calculate the max column with content to paste
 	unsigned max_rgtr_col_idx = reg.data.rbegin ()->first;
 
 	// Loop over columns, skipping uneditable or invisible ones
-	int col_idx = left_col_idx;
+	ColIdx col_idx = left_col_idx;
 	Register::Data::const_iterator rgtr_col_it = reg.data.begin ();
 	for (unsigned rgtr_col_idx = 0; rgtr_col_idx <= max_rgtr_col_idx; rgtr_col_idx++) {
 		// Column does not hold data or is not visible, skip it
@@ -316,7 +316,7 @@ SubgridSelector::paste_overlay ()
 		const Register::ColumnData& col_data = reg_col.cells;
 		Register::ColumnData::const_iterator row_it = col_data.begin ();
 		for (; row_it != col_data.end (); ++row_it) {
-			int row_idx = row_it->first + top_row_idx;
+			RowIdx row_idx = row_it->first + top_row_idx;
 			if (global_nrows <= row_idx) break; // Avoid vertical overflow
 			tracker_editor.grid.set_cell_content(row_idx, col_idx, row_it->second, reg_col.type);
 		}

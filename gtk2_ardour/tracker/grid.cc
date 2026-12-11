@@ -401,8 +401,8 @@ Grid::set_col_title (Gtk::TreeViewColumn* col, const std::string& title, const s
 	l->show ();
 }
 
-int
-Grid::select_available_automation_column (int mti)
+ColIdx
+Grid::select_available_automation_column (MtiIdx mti)
 {
 	// If this track has no free automation column, grow the automation
 	// capacity by one chunk and rebuild the schema.  This is the
@@ -421,17 +421,17 @@ Grid::select_available_automation_column (int mti)
 		return 0;
 	}
 	std::set<int>::iterator it = available_automation_columns[mti].begin ();
-	int column = *it;
+	ColIdx column = *it;
 	available_automation_columns[mti].erase (it);
 
 	return column;
 }
 
-int
-Grid::add_main_automation_column (int mti, const Evoral::Parameter& param)
+ColIdx
+Grid::add_main_automation_column (MtiIdx mti, const Evoral::Parameter& param)
 {
 	// Select the next available column
-	int column = select_available_automation_column (mti);
+	ColIdx column = select_available_automation_column (mti);
 	if (column == 0) {
 		return column;
 	}
@@ -448,8 +448,8 @@ Grid::add_main_automation_column (int mti, const Evoral::Parameter& param)
 	return column;
 }
 
-int
-Grid::add_midi_automation_column (int mti, const Evoral::Parameter& param)
+ColIdx
+Grid::add_midi_automation_column (MtiIdx mti, const Evoral::Parameter& param)
 {
 	// Insert the corresponding automation control (and connect to the grid if
 	// not already there)
@@ -457,7 +457,7 @@ Grid::add_midi_automation_column (int mti, const Evoral::Parameter& param)
 	pattern.insert (mti, id, param);
 
 	// Select the next available column
-	int column = select_available_automation_column (mti);
+	ColIdx column = select_available_automation_column (mti);
 	if (column == 0) {
 		return column;
 	}
@@ -476,8 +476,8 @@ Grid::add_midi_automation_column (int mti, const Evoral::Parameter& param)
 
 /** Add a processor automation column and return its index, or zero if none
  * could be allocated.  Existing assignments are returned unchanged. */
-int
-Grid::add_processor_automation_column (int mti, ProcessorPtr processor, const Evoral::Parameter& param)
+ColIdx
+Grid::add_processor_automation_column (MtiIdx mti, ProcessorPtr processor, const Evoral::Parameter& param)
 {
 	const IDParameter id_param (processor->id (), param);
 	IndexParamBimap::right_const_iterator existing = col2params[mti].right.find (id_param);
@@ -485,7 +485,7 @@ Grid::add_processor_automation_column (int mti, ProcessorPtr processor, const Ev
 		return existing->second;
 	}
 
-	const int column = select_available_automation_column (mti);
+	const ColIdx column = select_available_automation_column (mti);
 	if (column == 0) {
 		return 0;
 	}
@@ -500,7 +500,7 @@ Grid::add_processor_automation_column (int mti, ProcessorPtr processor, const Ev
 }
 
 void
-Grid::change_all_channel_tracks_visibility (int mti, bool yn, const Evoral::Parameter& param)
+Grid::change_all_channel_tracks_visibility (MtiIdx mti, bool yn, const Evoral::Parameter& param)
 {
 	if (!pattern.tps[mti]->is_midi_track_pattern ()) {
 		return;
@@ -526,7 +526,7 @@ Grid::change_all_channel_tracks_visibility (int mti, bool yn, const Evoral::Para
  *  Will add column if necessary.
  */
 void
-Grid::update_automation_column_visibility (int mti, const IDParameter& id_param)
+Grid::update_automation_column_visibility (MtiIdx mti, const IDParameter& id_param)
 {
 	if (!pattern.tps[mti]->is_midi_track_pattern ()) { // TODO: Why?  Shouldn't
 	                                                   // that apply to audio
@@ -545,8 +545,8 @@ Grid::update_automation_column_visibility (int mti, const IDParameter& id_param)
 
 	// Find the column associated to this parameter, assign one if necessary
 	IndexParamBimap::right_const_iterator it = col2params[mti].right.find (id_param);
-	int column = (it == col2params[mti].right.end ()) || (it->second == 0) ?
-		add_midi_automation_column (mti, id_param.second) : it->second;
+	ColIdx column = (it == col2params[mti].right.end ()) || (it->second == 0) ?
+		add_midi_automation_column (mti, id_param.second) : ColIdx (it->second);
 
 	// Still no column available, skip
 	if (column == 0) {
@@ -560,7 +560,7 @@ Grid::update_automation_column_visibility (int mti, const IDParameter& id_param)
 }
 
 bool
-Grid::is_automation_visible (int mti, const IDParameter& id_param) const
+Grid::is_automation_visible (MtiIdx mti, const IDParameter& id_param) const
 {
 	IndexParamBimap::right_const_iterator it = col2params[mti].right.find (id_param);
 	return it != col2params[mti].right.end () &&
@@ -568,7 +568,7 @@ Grid::is_automation_visible (int mti, const IDParameter& id_param) const
 }
 
 void
-Grid::set_automation_column_visible (int mti, const IDParameter& id_param, int column, bool showit)
+Grid::set_automation_column_visible (MtiIdx mti, const IDParameter& id_param, ColIdx column, bool showit)
 {
 	if (showit) {
 		visible_automation_columns.insert (column);
@@ -579,7 +579,7 @@ Grid::set_automation_column_visible (int mti, const IDParameter& id_param, int c
 }
 
 bool
-Grid::has_visible_automation (int mti) const
+Grid::has_visible_automation (MtiIdx mti) const
 {
 	for (IndexParamBimap::left_const_iterator it = col2params[mti].left.begin (); it != col2params[mti].left.end (); ++it) {
 		if (it->first != 0 && TrackerUtils::is_in (it->first, visible_automation_columns)) {
@@ -590,31 +590,31 @@ Grid::has_visible_automation (int mti) const
 }
 
 bool
-Grid::is_main_column_visible (int column) const
+Grid::is_main_column_visible (ColIdx column) const
 {
 	return visible_automation_columns.find (column) != visible_automation_columns.end ();
 }
 
 bool
-Grid::is_gain_visible (int mti) const
+Grid::is_gain_visible (MtiIdx mti) const
 {
 	return is_main_column_visible (gain_columns[mti]);
 };
 
 bool
-Grid::is_trim_visible (int mti) const
+Grid::is_trim_visible (MtiIdx mti) const
 {
 	return is_main_column_visible (trim_columns[mti]);
 };
 
 bool
-Grid::is_mute_visible (int mti) const
+Grid::is_mute_visible (MtiIdx mti) const
 {
 	return is_main_column_visible (mute_columns[mti]);
 };
 
 bool
-Grid::is_pan_visible (int mti) const
+Grid::is_pan_visible (MtiIdx mti) const
 {
 	bool visible = !pan_columns[mti].empty();
 	for (std::vector<int>::const_iterator it = pan_columns[mti].begin (); it != pan_columns[mti].end (); ++it) {
@@ -627,7 +627,7 @@ Grid::is_pan_visible (int mti) const
 };
 
 void
-Grid::update_main_automation_column_visibility (int mti, Gtk::CheckMenuItem* item, std::vector<int>& columns, const Evoral::Parameter& param)
+Grid::update_main_automation_column_visibility (MtiIdx mti, Gtk::CheckMenuItem* item, std::vector<int>& columns, const Evoral::Parameter& param)
 {
 	// Note: add_main_automation_column () may rebuild the whole column schema,
 	// which clears and refills this vector (and can reallocate it).  Index it
@@ -648,7 +648,7 @@ Grid::update_main_automation_column_visibility (int mti, Gtk::CheckMenuItem* ite
 }
 
 void
-Grid::update_gain_column_visibility (int mti)
+Grid::update_gain_column_visibility (MtiIdx mti)
 {
 	update_main_automation_column_visibility (mti,
 	                                          tracker_editor.grid_header->track_headers[mti]->track_toolbar->gain_automation_item,
@@ -656,7 +656,7 @@ Grid::update_gain_column_visibility (int mti)
 }
 
 void
-Grid::update_trim_column_visibility (int mti)
+Grid::update_trim_column_visibility (MtiIdx mti)
 {
 	update_main_automation_column_visibility (mti,
 	                                          tracker_editor.grid_header->track_headers[mti]->track_toolbar->trim_automation_item,
@@ -664,7 +664,7 @@ Grid::update_trim_column_visibility (int mti)
 }
 
 void
-Grid::update_mute_column_visibility (int mti)
+Grid::update_mute_column_visibility (MtiIdx mti)
 {
 	update_main_automation_column_visibility (mti,
 	                                          tracker_editor.grid_header->track_headers[mti]->track_toolbar->mute_automation_item,
@@ -672,7 +672,7 @@ Grid::update_mute_column_visibility (int mti)
 }
 
 void
-Grid::update_pan_columns_visibility (int mti)
+Grid::update_pan_columns_visibility (MtiIdx mti)
 {
 	const bool showit = tracker_editor.grid_header->track_headers[mti]->track_toolbar->pan_automation_item->get_active ();
 
@@ -739,13 +739,13 @@ Grid::redisplay_visible_note ()
 }
 
 void
-Grid::redisplay_visible_left_separator (int mti) const
+Grid::redisplay_visible_left_separator (MtiIdx mti) const
 {
 	left_separator_columns[mti]->set_visible (pattern.tps[mti]->enabled);
 }
 
-int
-Grid::note_colnum (int mti, int cgi) const
+ColIdx
+Grid::note_colnum (MtiIdx mti, CgiIdx cgi) const
 {
 	return note_colnums[mti][cgi];
 }
@@ -778,8 +778,8 @@ Grid::redisplay_visible_channel ()
 	tracker_editor.grid_header->align_deferred ();
 }
 
-int
-Grid::note_channel_colnum (int mti, int cgi) const
+ColIdx
+Grid::note_channel_colnum (MtiIdx mti, CgiIdx cgi) const
 {
 	return note_channel_colnums[mti][cgi];
 }
@@ -812,8 +812,8 @@ Grid::redisplay_visible_velocity ()
 	tracker_editor.grid_header->align_deferred ();
 }
 
-int
-Grid::note_velocity_colnum (int mti, int cgi) const
+ColIdx
+Grid::note_velocity_colnum (MtiIdx mti, CgiIdx cgi) const
 {
 	return note_velocity_colnums[mti][cgi];
 }
@@ -846,8 +846,8 @@ Grid::redisplay_visible_delay ()
 	tracker_editor.grid_header->align_deferred ();
 }
 
-int
-Grid::note_delay_colnum (int mti, int cgi) const
+ColIdx
+Grid::note_delay_colnum (MtiIdx mti, CgiIdx cgi) const
 {
 	return note_delay_colnums[mti][cgi];
 }
@@ -879,8 +879,8 @@ Grid::redisplay_visible_note_separator ()
 	tracker_editor.resize_width ();
 }
 
-int
-Grid::note_separator_colnum (int mti, int cgi) const
+ColIdx
+Grid::note_separator_colnum (MtiIdx mti, CgiIdx cgi) const
 {
 	return note_separator_colnums[mti][cgi];
 }
@@ -904,8 +904,8 @@ Grid::redisplay_visible_automation ()
 			if (cac_it == col2auto_cgi[mti].left.end ()) {
 				continue;
 			}
-			int cgi = cac_it->second;
-			int col = automation_colnum (mti, cgi);
+			CgiIdx cgi = cac_it->second;
+			ColIdx col = automation_colnum (mti, cgi);
 			bool visible = pattern.tps[mti]->enabled && TrackerUtils::is_in (col, visible_automation_columns);
 			to_col (col)->set_visible (visible);
 		}
@@ -921,8 +921,8 @@ Grid::redisplay_visible_automation ()
 	tracker_editor.resize_width ();
 }
 
-int
-Grid::automation_colnum (int mti, int cgi) const
+ColIdx
+Grid::automation_colnum (MtiIdx mti, CgiIdx cgi) const
 {
 	return automation_colnums[mti][cgi];
 }
@@ -946,8 +946,8 @@ Grid::redisplay_visible_automation_delay ()
 			if (cac_it == col2auto_cgi[mti].left.end ()) {
 				continue;
 			}
-			int cgi = cac_it->second;
-			int col = automation_delay_colnum (mti, cgi);
+			CgiIdx cgi = cac_it->second;
+			ColIdx col = automation_delay_colnum (mti, cgi);
 			bool visible = pattern.tps[mti]->enabled
 				&& tracker_editor.grid_header->track_headers[mti]->track_toolbar->visible_delay
 				&& TrackerUtils::is_in (automation_colnums[mti][cgi], visible_automation_columns);
@@ -967,8 +967,8 @@ Grid::redisplay_visible_automation_delay ()
 	tracker_editor.grid_header->align_deferred ();
 }
 
-int
-Grid::automation_delay_colnum (int mti, int cgi) const
+ColIdx
+Grid::automation_delay_colnum (MtiIdx mti, CgiIdx cgi) const
 {
 	return automation_delay_colnums[mti][cgi];
 }
@@ -986,10 +986,10 @@ Grid::redisplay_visible_automation_separator ()
 		}
 		int greatest_visible_col = 0;
 		for (size_t cgi = 0; cgi < automation_separator_colnums[mti].size (); cgi++) {
-			int col = automation_separator_colnum (mti, cgi);
+			ColIdx col = automation_separator_colnum (mti, cgi);
 			bool visible = pattern.tps[mti]->enabled && TrackerUtils::is_in (automation_colnums[mti][cgi], visible_automation_columns);
 			if (visible) {
-				greatest_visible_col = std::max (greatest_visible_col, col);
+				greatest_visible_col = std::max (greatest_visible_col, int (col));
 			}
 			to_col (col)->set_visible (visible);
 		}
@@ -1002,14 +1002,14 @@ Grid::redisplay_visible_automation_separator ()
 	tracker_editor.resize_width ();
 }
 
-int
-Grid::automation_separator_colnum (int mti, int cgi) const
+ColIdx
+Grid::automation_separator_colnum (MtiIdx mti, CgiIdx cgi) const
 {
 	return automation_separator_colnums[mti][cgi];
 }
 
 void
-Grid::redisplay_visible_right_separator (int mti) const
+Grid::redisplay_visible_right_separator (MtiIdx mti) const
 {
 	right_separator_columns[mti]->set_visible (pattern.tps[mti]->enabled);
 }
@@ -1304,7 +1304,7 @@ Grid::rebuild_schema (size_t nauto_hint)
 	for (size_t mti = 0; mti < ntracks; mti++) {
 		for (std::map<int, IDParameter>::const_iterator it = saved_cgi_to_param[mti].begin ();
 		     it != saved_cgi_to_param[mti].end (); ++it) {
-			int cgi = it->first;
+			CgiIdx cgi = it->first;
 			const IDParameter& id_param = it->second;
 			if (cgi < 0 || cgi >= (int)automation_colnums[mti].size ()) {
 				continue;
@@ -1591,7 +1591,7 @@ Grid::redisplay_global_columns ()
 
 	// Set Time column, row background color, font
 	TreeModel::Children::iterator row_it = model->children ().begin ();
-	for (int row_idx = 0; row_idx < pattern.global_nrows; row_idx++) {
+	for (RowIdx row_idx = 0; row_idx < pattern.global_nrows; row_idx++) {
 		// Get existing row, or create one if it does exist
 		if (row_it == model->children ().end ()) {
 			row_it = model->append ();
@@ -1884,7 +1884,7 @@ Grid::flush_pending_redisplay ()
 }
 
 void
-Grid::redisplay_undefined_notes (TreeModel::Row& row, int mti)
+Grid::redisplay_undefined_notes (TreeModel::Row& row, MtiIdx mti)
 {
 	if (!pattern.tps[mti]->is_midi_track_pattern ()) {
 		return;
@@ -1898,7 +1898,7 @@ Grid::redisplay_undefined_notes (TreeModel::Row& row, int mti)
 }
 
 void
-Grid::redisplay_undefined_note (TreeModel::Row& row, int mti, int cgi)
+Grid::redisplay_undefined_note (TreeModel::Row& row, MtiIdx mti, CgiIdx cgi)
 {
 	// cgi stands from column group index
 	set_cell (row, columns->note_name[mti][cgi], "");
@@ -1915,11 +1915,11 @@ Grid::redisplay_undefined_note (TreeModel::Row& row, int mti, int cgi)
 }
 
 void
-Grid::redisplay_undefined_automations (TreeModel::Row& row, int mti, const ParameterSet& enabled_params)
+Grid::redisplay_undefined_automations (TreeModel::Row& row, MtiIdx mti, const ParameterSet& enabled_params)
 {
 	for (const Evoral::Parameter& param : enabled_params)
 	{
-		int cgi = to_cgi (mti, PBD::ID (0), param);
+		CgiIdx cgi = to_cgi (mti, PBD::ID (0), param);
 		if (cgi < 0 || (size_t)cgi >= automation_colnums[mti].size ()) {
 			continue;
 		}
@@ -1928,7 +1928,7 @@ Grid::redisplay_undefined_automations (TreeModel::Row& row, int mti, const Param
 }
 
 void
-Grid::redisplay_track_separator (int mti)
+Grid::redisplay_track_separator (MtiIdx mti)
 {
 	track_separator_columns[mti]->set_visible (pattern.tps[mti]->enabled);
 }
@@ -1958,7 +1958,7 @@ Grid::redisplay_left_right_separator_columns ()
 }
 
 void
-Grid::redisplay_left_right_separator_columns (int mti, bool force)
+Grid::redisplay_left_right_separator_columns (MtiIdx mti, bool force)
 {
 	if (!model) {
 		return;
@@ -1998,7 +1998,7 @@ Grid::redisplay_left_right_separator_columns (int mti, bool force)
 	// a schema rebuild.
 	TreeModel::Children::iterator row_it = model->children ().begin ();
 	const int nrows = std::min (pattern.global_nrows, (int)model->children ().size ());
-	for (int row_idx = 0; row_idx < nrows; row_idx++, ++row_it) {
+	for (RowIdx row_idx = 0; row_idx < nrows; row_idx++, ++row_it) {
 		Gtk::TreeModel::Row row = *row_it;
 		set_cell (row, columns->_left_right_separator_background_color[mti], color);
 	}
@@ -2018,10 +2018,10 @@ Grid::redisplay_left_right_separator_columns (TrackPtr track)
 	}
 }
 
-std::set<int>
-Grid::region_boundary_rows (int mti) const
+std::set<RowIdx>
+Grid::region_boundary_rows (MtiIdx mti) const
 {
-	std::set<int> rows;
+	std::set<RowIdx> rows;
 	if (mti < 0 || mti >= (int)pattern.tps.size ()) {
 		return rows;
 	}
@@ -2077,10 +2077,10 @@ Grid::on_grid_expose (GdkEventExpose* ev)
 	// The x extent of a track does not depend on the row, and there is no
 	// horizontal scrolling, so it is enough to query it once, using the first
 	// row.
-	const Gtk::TreeModel::Path first_path = to_path (0);
+	const Gtk::TreeModel::Path first_path = to_path (RowIdx (0));
 
 	for (size_t mti = 0; mti < pattern.tps.size () && mti < left_separator_columns.size (); mti++) {
-		const std::set<int> rows = region_boundary_rows (mti);
+		const std::set<RowIdx> rows = region_boundary_rows (mti);
 		if (rows.empty ()) {
 			continue;
 		}
@@ -2105,8 +2105,8 @@ Grid::on_grid_expose (GdkEventExpose* ev)
 		cr->set_dash (dashes, 0.0);
 		cr->set_line_width (2.0);
 
-		for (std::set<int>::const_iterator it = rows.begin (); it != rows.end (); ++it) {
-			const int row = *it;
+		for (std::set<RowIdx>::const_iterator it = rows.begin (); it != rows.end (); ++it) {
+			const RowIdx row = *it;
 			Gdk::Rectangle r;
 			double y;
 			if (row < nrows) {
@@ -2133,20 +2133,20 @@ Grid::on_grid_expose (GdkEventExpose* ev)
 }
 
 void
-Grid::set_right_separator_width (int mti, int width)
+Grid::set_right_separator_width (MtiIdx mti, int width)
 {
 	right_separator_columns[mti]->set_min_width (width);
 	right_separator_columns[mti]->set_max_width (width);
 }
 
 int
-Grid::get_track_width_without_right (int mti) const
+Grid::get_track_width_without_right (MtiIdx mti) const
 {
 	return get_track_width (mti) - get_right_separator_width (mti);
 }
 
 void
-Grid::redisplay_undefined_automation (Gtk::TreeModel::Row& row, int mti, int cgi)
+Grid::redisplay_undefined_automation (Gtk::TreeModel::Row& row, MtiIdx mti, CgiIdx cgi)
 {
 	// Set empty forground
 	set_cell (row, columns->automation[mti][cgi], "");
@@ -2159,7 +2159,7 @@ Grid::redisplay_undefined_automation (Gtk::TreeModel::Row& row, int mti, int cgi
 }
 
 void
-Grid::redisplay_note_background (TreeModel::Row& row, int mti, int cgi)
+Grid::redisplay_note_background (TreeModel::Row& row, MtiIdx mti, CgiIdx cgi)
 {
 	if (!is_valid_note_column (mti, cgi)) {
 		return;
@@ -2173,7 +2173,7 @@ Grid::redisplay_note_background (TreeModel::Row& row, int mti, int cgi)
 }
 
 bool
-Grid::is_valid_note_column (int mti, int cgi) const
+Grid::is_valid_note_column (MtiIdx mti, CgiIdx cgi) const
 {
 	if (!columns || mti < 0 || (size_t)mti >= columns->note_name.size ()) {
 		return false;
@@ -2182,7 +2182,7 @@ Grid::is_valid_note_column (int mti, int cgi) const
 }
 
 bool
-Grid::is_valid_automation_column (int mti, int cgi) const
+Grid::is_valid_automation_column (MtiIdx mti, CgiIdx cgi) const
 {
 	if (!columns || mti < 0 || (size_t)mti >= columns->automation.size ()) {
 		return false;
@@ -2208,7 +2208,7 @@ Grid::redisplay_current_row_background ()
 }
 
 void
-Grid::redisplay_current_note_cursor (TreeModel::Row& row, int mti, int cgi)
+Grid::redisplay_current_note_cursor (TreeModel::Row& row, MtiIdx mti, CgiIdx cgi)
 {
 	if (!is_valid_note_column (mti, cgi)) {
 		return;
@@ -2235,7 +2235,7 @@ Grid::redisplay_current_note_cursor (TreeModel::Row& row, int mti, int cgi)
 }
 
 void
-Grid::redisplay_blank_note_foreground (TreeModel::Row& row, int mti, int cgi)
+Grid::redisplay_blank_note_foreground (TreeModel::Row& row, MtiIdx mti, CgiIdx cgi)
 {
 	// Fill with blank
 	set_cell (row, columns->note_name[mti][cgi], mk_note_blank ());
@@ -2252,7 +2252,7 @@ Grid::redisplay_blank_note_foreground (TreeModel::Row& row, int mti, int cgi)
 }
 
 void
-Grid::redisplay_automation_background (TreeModel::Row& row, int mti, int cgi)
+Grid::redisplay_automation_background (TreeModel::Row& row, MtiIdx mti, CgiIdx cgi)
 {
 	if (!is_valid_automation_column (mti, cgi)) {
 		return;
@@ -2264,7 +2264,7 @@ Grid::redisplay_automation_background (TreeModel::Row& row, int mti, int cgi)
 }
 
 void
-Grid::redisplay_note_foreground (TreeModel::Row& row, int row_idx, int mti, int mri, int cgi)
+Grid::redisplay_note_foreground (TreeModel::Row& row, RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi)
 {
 	if (is_note_displayable (row_idx, mti, mri, cgi)) {
 		const Gdk::Color& active_color = active_foreground_color;
@@ -2307,7 +2307,7 @@ Grid::redisplay_note_foreground (TreeModel::Row& row, int row_idx, int mti, int 
 }
 
 void
-Grid::redisplay_current_automation_cursor (TreeModel::Row& row, int mti, int cgi)
+Grid::redisplay_current_automation_cursor (TreeModel::Row& row, MtiIdx mti, CgiIdx cgi)
 {
 	if (!is_valid_automation_column (mti, cgi)) {
 		return;
@@ -2342,7 +2342,7 @@ Grid::redisplay_current_cursor ()
 }
 
 void
-Grid::redisplay_blank_automation_foreground (TreeModel::Row& row, int mti, int cgi)
+Grid::redisplay_blank_automation_foreground (TreeModel::Row& row, MtiIdx mti, CgiIdx cgi)
 {
 	// Fill with blank
 	set_cell (row, columns->automation[mti][cgi], mk_automation_blank ());
@@ -2354,7 +2354,7 @@ Grid::redisplay_blank_automation_foreground (TreeModel::Row& row, int mti, int c
 }
 
 void
-Grid::redisplay_automation (TreeModel::Row& row, int row_idx, int mti, int mri, int cgi, const IDParameter& id_param)
+Grid::redisplay_automation (TreeModel::Row& row, RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const IDParameter& id_param)
 {
 	if (is_automation_displayable (row_idx, mti, mri, id_param)) {
 		double val = pattern.get_automation_value (row_idx, mti, mri, id_param).first;
@@ -2373,7 +2373,7 @@ Grid::redisplay_automation (TreeModel::Row& row, int row_idx, int mti, int mri, 
 }
 
 void
-Grid::redisplay_automation_interpolation (TreeModel::Row& row, int row_idx, int mti, int mri, int cgi, const IDParameter& id_param)
+Grid::redisplay_automation_interpolation (TreeModel::Row& row, RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const IDParameter& id_param)
 {
 	double inter_val = get_automation_interpolation_value (row_idx, mti, mri, id_param);
 	if (is_int_param (mti, mri, id_param)) {
@@ -2386,15 +2386,15 @@ Grid::redisplay_automation_interpolation (TreeModel::Row& row, int row_idx, int 
 }
 
 void
-Grid::redisplay_cell_background (int row_idx, int col_idx)
+Grid::redisplay_cell_background (RowIdx row_idx, ColIdx col_idx)
 {
 	Gtk::TreeViewColumn* col = to_col (col_idx);
 	if (!col) {
 		return;
 	}
 
-	int mti = to_mti (col);
-	int cgi = to_cgi (col);
+	MtiIdx mti = to_mti (col);
+	CgiIdx cgi = to_cgi (col);
 	if (mti < 0 || cgi < 0) {
 		// Separator / region name / any non-data column.
 		return;
@@ -2413,7 +2413,7 @@ Grid::redisplay_cell_background (int row_idx, int col_idx)
 }
 
 void
-Grid::redisplay_row_background (Gtk::TreeModel::Row& row, int row_idx)
+Grid::redisplay_row_background (Gtk::TreeModel::Row& row, RowIdx row_idx)
 {
 	if (row_idx == BasePattern::INVALID_ROW) {
 		return;
@@ -2431,7 +2431,7 @@ Grid::redisplay_row_background (Gtk::TreeModel::Row& row, int row_idx)
 }
 
 void
-Grid::redisplay_row_background_color (Gtk::TreeModel::Row& row, int row_idx, const Gdk::Color& color)
+Grid::redisplay_row_background_color (Gtk::TreeModel::Row& row, RowIdx row_idx, const Gdk::Color& color)
 {
 	set_cell (row, columns->_time_background_color, color);
 	for (size_t mti = 0; mti < pattern.tps.size (); mti++) {
@@ -2440,7 +2440,7 @@ Grid::redisplay_row_background_color (Gtk::TreeModel::Row& row, int row_idx, con
 }
 
 void
-Grid::redisplay_row_mti_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const Gdk::Color& color)
+Grid::redisplay_row_mti_background_color (Gtk::TreeModel::Row& row, RowIdx row_idx, MtiIdx mti, const Gdk::Color& color)
 {
 	if (is_region_defined (row_idx, mti)) {
 		// Set current row background color for notes
@@ -2448,13 +2448,13 @@ Grid::redisplay_row_mti_background_color (Gtk::TreeModel::Row& row, int row_idx,
 	}
 
 	// Set current row background colors for MIDI and track automations
-	int mri = pattern.to_mri (row_idx, mti);
+	MriIdx mri = pattern.to_mri (row_idx, mti);
 	IDParameterSet id_params = pattern.get_enabled_parameters (mti, mri);
 	redisplay_row_mti_automations_background_color (row, row_idx, mti, id_params, color);
 }
 
 void
-Grid::redisplay_row_mti_notes_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const Gdk::Color& color)
+Grid::redisplay_row_mti_notes_background_color (Gtk::TreeModel::Row& row, RowIdx row_idx, MtiIdx mti, const Gdk::Color& color)
 {
 	size_t available = note_colnums[mti].size ();
 	for (size_t cgi = 0; cgi < pattern.tps[mti]->midi_track_pattern ()->get_ntracks () && cgi < available; cgi++) {
@@ -2466,10 +2466,10 @@ Grid::redisplay_row_mti_notes_background_color (Gtk::TreeModel::Row& row, int ro
 }
 
 void
-Grid::redisplay_row_mti_automations_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const IDParameterSet& id_params, const Gdk::Color& color)
+Grid::redisplay_row_mti_automations_background_color (Gtk::TreeModel::Row& row, RowIdx row_idx, MtiIdx mti, const IDParameterSet& id_params, const Gdk::Color& color)
 {
 	for (const IDParameter& id_param : id_params) {
-		int cgi = to_cgi (mti, id_param);
+		CgiIdx cgi = to_cgi (mti, id_param);
 		if (cgi < 0 || (size_t)cgi >= automation_colnums[mti].size ()) {
 			continue;
 		}
@@ -2507,7 +2507,7 @@ Grid::redisplay_pattern ()
 }
 
 void
-Grid::redisplay_track (int mti, const TrackPatternPhenomenalDiff* tp_diff)
+Grid::redisplay_track (MtiIdx mti, const TrackPatternPhenomenalDiff* tp_diff)
 {
 	if (!pattern.tps[mti]->enabled)
 		return;
@@ -2526,7 +2526,7 @@ Grid::redisplay_track (int mti, const TrackPatternPhenomenalDiff* tp_diff)
 }
 
 void
-Grid::redisplay_midi_track (int mti, const MidiTrackPattern& mtp, const MidiTrackPatternPhenomenalDiff* mtp_diff)
+Grid::redisplay_midi_track (MtiIdx mti, const MidiTrackPattern& mtp, const MidiTrackPatternPhenomenalDiff* mtp_diff)
 {
 	if (mtp_diff == 0 || mtp_diff->full) {
 		ProfileClock::time_point t_inter = profile_start ();
@@ -2554,7 +2554,7 @@ Grid::redisplay_midi_track (int mti, const MidiTrackPattern& mtp, const MidiTrac
 }
 
 void
-Grid::redisplay_track_all_automations (int mti, const TrackAllAutomationsPattern& taap, const TrackAllAutomationsPatternPhenomenalDiff* taap_diff)
+Grid::redisplay_track_all_automations (MtiIdx mti, const TrackAllAutomationsPattern& taap, const TrackAllAutomationsPatternPhenomenalDiff* taap_diff)
 {
 	if (taap_diff == 0 || taap_diff->full) {
 		redisplay_main_automations (mti, taap.main_automation_pattern);
@@ -2574,19 +2574,19 @@ Grid::redisplay_track_all_automations (int mti, const TrackAllAutomationsPattern
 }
 
 void
-Grid::redisplay_main_automations (int mti, const MainAutomationPattern& map, const AutomationPatternPhenomenalDiff* map_diff)
+Grid::redisplay_main_automations (MtiIdx mti, const MainAutomationPattern& map, const AutomationPatternPhenomenalDiff* map_diff)
 {
 	redisplay_track_automations (mti, PBD::ID (0), map, map_diff);
 }
 
 void
-Grid::redisplay_processor_automations (int mti, const ProcessorAutomationPattern& pap, const AutomationPatternPhenomenalDiff* pap_diff)
+Grid::redisplay_processor_automations (MtiIdx mti, const ProcessorAutomationPattern& pap, const AutomationPatternPhenomenalDiff* pap_diff)
 {
 	redisplay_track_automations (mti, pap.id (), pap, pap_diff);
 }
 
 void
-Grid::redisplay_track_automations (int mti, const PBD::ID& id, const TrackAutomationPattern& tap, const AutomationPatternPhenomenalDiff* tap_diff)
+Grid::redisplay_track_automations (MtiIdx mti, const PBD::ID& id, const TrackAutomationPattern& tap, const AutomationPatternPhenomenalDiff* tap_diff)
 {
 	if (tap_diff == 0 || tap_diff->full) {
 		for (const Evoral::Parameter& param : tap.get_enabled_parameters ()) {
@@ -2600,26 +2600,26 @@ Grid::redisplay_track_automations (int mti, const PBD::ID& id, const TrackAutoma
 }
 
 void
-Grid::redisplay_track_automation_param (int mti, const TrackAutomationPattern& tap, const IDParameter& id_param, const RowsPhenomenalDiff* rows_diff)
+Grid::redisplay_track_automation_param (MtiIdx mti, const TrackAutomationPattern& tap, const IDParameter& id_param, const RowsPhenomenalDiff* rows_diff)
 {
-	int cgi = to_cgi (mti, id_param);
+	CgiIdx cgi = to_cgi (mti, id_param);
 	if (cgi < 0 || (size_t)cgi >= automation_colnums[mti].size ()) {
 		return;
 	}
 
 	if (rows_diff == 0 || rows_diff->full) {
-		for (int row_idx = 0; row_idx < tap.nrows; row_idx++) {
+		for (RowIdx row_idx = 0; row_idx < tap.nrows; row_idx++) {
 			redisplay_track_automation_param_row (mti, cgi, row_idx, tap, id_param);
 		}
 	} else {
-		for (std::set<int>::const_iterator it = rows_diff->rows.begin (); it != rows_diff->rows.end (); ++it) {
+		for (std::set<RowIdx>::const_iterator it = rows_diff->rows.begin (); it != rows_diff->rows.end (); ++it) {
 			redisplay_track_automation_param_row (mti, cgi, *it, tap, id_param);
 		}
 	}
 }
 
 void
-Grid::redisplay_track_automation_param_row (int mti, int cgi, int row_idx, const TrackAutomationPattern& tap, const IDParameter& id_param)
+Grid::redisplay_track_automation_param_row (MtiIdx mti, CgiIdx cgi, RowIdx row_idx, const TrackAutomationPattern& tap, const IDParameter& id_param)
 {
 	// A stale diff or nested pattern range must never turn a failed row lookup
 	// into a dereference of a default-constructed Gtk::TreeModel::Row.
@@ -2633,7 +2633,7 @@ Grid::redisplay_track_automation_param_row (int mti, int cgi, int row_idx, const
 		return;
 	}
 
-	int mri = -1;
+	MriIdx mri = -1;
 	int automation_count = pattern.control_events_count (row_idx, mti, mri, id_param);
 
 	// Fill background colors
@@ -2650,7 +2650,7 @@ Grid::redisplay_track_automation_param_row (int mti, int cgi, int row_idx, const
 }
 
 void
-Grid::redisplay_inter_midi_regions (int mti)
+Grid::redisplay_inter_midi_regions (MtiIdx mti)
 {
 	// The set of region automation parameters is the same for every undefined
 	// row, and computing it walks the whole parameter map and allocates a set,
@@ -2665,7 +2665,7 @@ Grid::redisplay_inter_midi_regions (int mti)
 
 	TreeModel::Children::iterator row_it = model->children ().begin ();
 	const int nrows = std::min (pattern.global_nrows, (int)model->children ().size ());
-	for (int row_idx = 0; row_idx < nrows; row_idx++, ++row_it) {
+	for (RowIdx row_idx = 0; row_idx < nrows; row_idx++, ++row_it) {
 		// Get row
 		TreeModel::Row row = *row_it;
 		if (!is_region_defined (row_idx, mti)) {
@@ -2676,7 +2676,7 @@ Grid::redisplay_inter_midi_regions (int mti)
 }
 
 void
-Grid::redisplay_midi_region (int mti, int mri, const MidiRegionPattern& mrp, const MidiRegionPatternPhenomenalDiff* mrp_diff)
+Grid::redisplay_midi_region (MtiIdx mti, MriIdx mri, const MidiRegionPattern& mrp, const MidiRegionPatternPhenomenalDiff* mrp_diff)
 {
 	if (!pattern.midi_region_pattern (mti, mri).enabled)
 		return;
@@ -2691,7 +2691,7 @@ Grid::redisplay_midi_region (int mti, int mri, const MidiRegionPattern& mrp, con
 }
 
 void
-Grid::redisplay_region_notes (int mti, int mri, const MidiNotesPattern& mnp, const MidiNotesPatternPhenomenalDiff* mnp_diff)
+Grid::redisplay_region_notes (MtiIdx mti, MriIdx mri, const MidiNotesPattern& mnp, const MidiNotesPatternPhenomenalDiff* mnp_diff)
 {
 	size_t available = note_colnums[mti].size ();
 	if (mnp_diff == 0 || mnp_diff->full) {
@@ -2709,7 +2709,7 @@ Grid::redisplay_region_notes (int mti, int mri, const MidiNotesPattern& mnp, con
 }
 
 void
-Grid::redisplay_region_automations (int mti, int mri, const MidiRegionAutomationPattern& mrap, const MidiRegionAutomationPatternPhenomenalDiff* mrap_diff)
+Grid::redisplay_region_automations (MtiIdx mti, MriIdx mri, const MidiRegionAutomationPattern& mrap, const MidiRegionAutomationPatternPhenomenalDiff* mrap_diff)
 {
 	if (mrap_diff == 0 || mrap_diff->full || mrap_diff->ap_diff.full) {
 		const MidiTrackPattern* mtp = pattern.tps[mti]->midi_track_pattern ();
@@ -2736,27 +2736,27 @@ Grid::redisplay_region_automations (int mti, int mri, const MidiRegionAutomation
 }
 
 void
-Grid::redisplay_region_automation_param (int mti, int mri, const MidiRegionAutomationPattern& mrap, const Evoral::Parameter& param, const RowsPhenomenalDiff* rows_diff)
+Grid::redisplay_region_automation_param (MtiIdx mti, MriIdx mri, const MidiRegionAutomationPattern& mrap, const Evoral::Parameter& param, const RowsPhenomenalDiff* rows_diff)
 {
-	int cgi = to_cgi (mti, PBD::ID (0), param);
+	CgiIdx cgi = to_cgi (mti, PBD::ID (0), param);
 	if (cgi < 0 || (size_t)cgi >= automation_colnums[mti].size ()) {
 		return;
 	}
 
 	int row_offset = get_row_offset (mti, mri);
 	if (rows_diff == 0 || rows_diff->full) {
-		for (int row_idx = 0; row_idx < mrap.nrows; row_idx++) {
+		for (RowIdx row_idx = 0; row_idx < mrap.nrows; row_idx++) {
 			redisplay_region_automation_param_row (mti, mri, cgi, row_idx + row_offset, mrap, param);
 		}
 	} else {
-		for (std::set<int>::const_iterator it = rows_diff->rows.begin (); it != rows_diff->rows.end (); ++it) {
+		for (std::set<RowIdx>::const_iterator it = rows_diff->rows.begin (); it != rows_diff->rows.end (); ++it) {
 			redisplay_region_automation_param_row (mti, mri, cgi, *it + row_offset, mrap, param);
 		}
 	}
 }
 
 void
-Grid::redisplay_region_automation_param_row (int mti, int mri, int cgi, int row_idx, const MidiRegionAutomationPattern& mrap, const Evoral::Parameter& param)
+Grid::redisplay_region_automation_param_row (MtiIdx mti, MriIdx mri, CgiIdx cgi, RowIdx row_idx, const MidiRegionAutomationPattern& mrap, const Evoral::Parameter& param)
 {
 	IDParameter id_param (PBD::ID (0), param);
 	// TODO: optimize!
@@ -2777,7 +2777,7 @@ Grid::redisplay_region_automation_param_row (int mti, int mri, int cgi, int row_
 }
 
 void
-Grid::redisplay_note_column (int mti, int mri, int cgi, const MidiNotesPattern& mnp, const RowsPhenomenalDiff* rows_diff)
+Grid::redisplay_note_column (MtiIdx mti, MriIdx mri, CgiIdx cgi, const MidiNotesPattern& mnp, const RowsPhenomenalDiff* rows_diff)
 {
 	int row_offset = get_row_offset (mti, mri);
 	if (rows_diff == 0 || rows_diff->full) {
@@ -2802,21 +2802,21 @@ Grid::redisplay_note_column (int mti, int mri, int cgi, const MidiNotesPattern& 
 			++row_it;
 		}
 	} else {
-		for (std::set<int>::const_iterator row_it = rows_diff->rows.begin (); row_it != rows_diff->rows.end (); ++row_it) {
+		for (std::set<RowIdx>::const_iterator row_it = rows_diff->rows.begin (); row_it != rows_diff->rows.end (); ++row_it) {
 			redisplay_note (mti, mri, cgi, row_offset + *row_it, mnp);
 		}
 	}
 }
 
 void
-Grid::redisplay_note (int mti, int mri, int cgi, int row_idx, const MidiNotesPattern& mnp)
+Grid::redisplay_note (MtiIdx mti, MriIdx mri, CgiIdx cgi, RowIdx row_idx, const MidiNotesPattern& mnp)
 {
 	Gtk::TreeModel::Row row = to_row (row_idx);
 	redisplay_note_row (row, mti, mri, cgi, row_idx, mnp);
 }
 
 void
-Grid::redisplay_note_row (Gtk::TreeModel::Row& row, int mti, int mri, int cgi, int row_idx, const MidiNotesPattern& mnp)
+Grid::redisplay_note_row (Gtk::TreeModel::Row& row, MtiIdx mti, MriIdx mri, CgiIdx cgi, RowIdx row_idx, const MidiNotesPattern& mnp)
 {
 	// On a freshly built model, leave empty note cells empty.  The note
 	// column cell-data function renders the blank placeholder, passive
@@ -2840,7 +2840,7 @@ Grid::redisplay_note_row (Gtk::TreeModel::Row& row, int mti, int mri, int cgi, i
 }
 
 void
-Grid::note_cell_data (Gtk::CellRenderer* renderer, const Gtk::TreeModel::iterator& iter, int mti, int cgi, TrackerColumn::NoteType type)
+Grid::note_cell_data (Gtk::CellRenderer* renderer, const Gtk::TreeModel::iterator& iter, MtiIdx mti, CgiIdx cgi, TrackerColumn::NoteType type)
 {
 	CellRendererText* text_renderer = dynamic_cast<CellRendererText*> (renderer);
 	if (!text_renderer) {
@@ -2916,13 +2916,13 @@ Grid::redisplay_selection ()
 	const int max_col_idx = (int)get_columns ().size () - 1;
 
 	if (_subgrid_selector.has_prev_selection ()) {
-		int top_row_idx = std::max (_subgrid_selector.prev_top_row_idx, 0);
-		int bottom_row_idx = std::min (_subgrid_selector.prev_bottom_row_idx, max_row_idx);
-		int left_col_idx = std::max (_subgrid_selector.prev_left_col_idx, 0);
-		int right_col_idx = std::min (_subgrid_selector.prev_right_col_idx, max_col_idx);
+		RowIdx top_row_idx = std::max (int (_subgrid_selector.prev_top_row_idx), 0);
+		RowIdx bottom_row_idx = std::min (int (_subgrid_selector.prev_bottom_row_idx), max_row_idx);
+		ColIdx left_col_idx = std::max (int (_subgrid_selector.prev_left_col_idx), 0);
+		ColIdx right_col_idx = std::min (int (_subgrid_selector.prev_right_col_idx), max_col_idx);
 		// Undisplay selection
-		for (int row_idx = top_row_idx; row_idx <= bottom_row_idx; row_idx++) {
-			for (int col_idx = left_col_idx; col_idx <= right_col_idx; col_idx++) {
+		for (RowIdx row_idx = top_row_idx; row_idx <= bottom_row_idx; row_idx++) {
+			for (ColIdx col_idx = left_col_idx; col_idx <= right_col_idx; col_idx++) {
 				Gtk::TreeViewColumn* col = to_col (col_idx);
 				if (!is_note_type (col) && !is_automation_type (col)) {
 					// The selection rectangle may span separators, the
@@ -2939,13 +2939,13 @@ Grid::redisplay_selection ()
 	}
 	if (_subgrid_selector.has_selection ()) {
 		if (_subgrid_selector.has_destination ()) {
-			int top_row_idx = std::max (_subgrid_selector.top_row_idx, 0);
-			int bottom_row_idx = std::min (_subgrid_selector.bottom_row_idx, max_row_idx);
-			int left_col_idx = std::max (_subgrid_selector.left_col_idx, 0);
-			int right_col_idx = std::min (_subgrid_selector.right_col_idx, max_col_idx);
+			RowIdx top_row_idx = std::max (int (_subgrid_selector.top_row_idx), 0);
+			RowIdx bottom_row_idx = std::min (int (_subgrid_selector.bottom_row_idx), max_row_idx);
+			ColIdx left_col_idx = std::max (int (_subgrid_selector.left_col_idx), 0);
+			ColIdx right_col_idx = std::min (int (_subgrid_selector.right_col_idx), max_col_idx);
 			// Display selection
-			for (int row_idx = top_row_idx; row_idx <= bottom_row_idx; row_idx++) {
-				for (int col_idx = left_col_idx; col_idx <= right_col_idx; col_idx++) {
+			for (RowIdx row_idx = top_row_idx; row_idx <= bottom_row_idx; row_idx++) {
+				for (ColIdx col_idx = left_col_idx; col_idx <= right_col_idx; col_idx++) {
 					redisplay_cell_selection (row_idx, col_idx);
 				}
 			}
@@ -2954,7 +2954,7 @@ Grid::redisplay_selection ()
 }
 
 void
-Grid::redisplay_cell_selection (int row_idx, int col_idx)
+Grid::redisplay_cell_selection (RowIdx row_idx, ColIdx col_idx)
 {
 	Gtk::TreeViewColumn* col = to_col (col_idx);
 	if (!is_note_type (col) && !is_automation_type (col)) {
@@ -2970,11 +2970,11 @@ Grid::redisplay_cell_selection (int row_idx, int col_idx)
 }
 
 void
-Grid::redisplay_note_cell_selection (int row_idx, const Gtk::TreeViewColumn* col)
+Grid::redisplay_note_cell_selection (RowIdx row_idx, const Gtk::TreeViewColumn* col)
 {
 	// TODO: can be refactored with Grid::redisplay_current_note_cursor
-	int mti = to_mti (col);
-	int cgi = to_cgi (col);
+	MtiIdx mti = to_mti (col);
+	CgiIdx cgi = to_cgi (col);
 	Gtk::TreeModel::Row row = to_row (row_idx);
 	const Gdk::Color& sel_color = selection_color;
 	switch (get_note_type (col)) {
@@ -2996,11 +2996,11 @@ Grid::redisplay_note_cell_selection (int row_idx, const Gtk::TreeViewColumn* col
 }
 
 void
-Grid::redisplay_automation_cell_selection (int row_idx, const Gtk::TreeViewColumn* col)
+Grid::redisplay_automation_cell_selection (RowIdx row_idx, const Gtk::TreeViewColumn* col)
 {
 	// TODO: can be refactored with Grid::redisplay_current_automation_cursor
-	int mti = to_mti (col);
-	int cgi = to_cgi (col);
+	MtiIdx mti = to_mti (col);
+	CgiIdx cgi = to_cgi (col);
 	Gtk::TreeModel::Row row = to_row (row_idx);
 	const Gdk::Color& sel_color = selection_color;
 	switch (get_automation_type (col)) {
@@ -3058,8 +3058,8 @@ void
 Grid::unset_underline_current_step_edit_note_cell ()
 {
 	Gtk::TreeModel::Row& row = current_row;
-	int mti = current_mti;
-	int cgi = current_cgi;
+	MtiIdx mti = current_mti;
+	CgiIdx cgi = current_cgi;
 	switch (current_note_type) {
 	case TrackerColumn::NoteType::NOTE:
 		break;
@@ -3106,8 +3106,8 @@ void
 Grid::unset_underline_current_step_edit_automation_cell ()
 {
 	Gtk::TreeModel::Row& row = current_row;
-	int mti = current_mti;
-	int cgi = current_cgi;
+	MtiIdx mti = current_mti;
+	CgiIdx cgi = current_cgi;
 	switch (current_automation_type) {
 	case TrackerColumn::AutomationType::AUTOMATION: {
 		std::string val_str = row[columns->automation[mti][cgi]];
@@ -3156,9 +3156,9 @@ void
 Grid::set_underline_current_step_edit_note_cell ()
 {
 	Gtk::TreeModel::Row& row = current_row;
-	int row_idx = current_row_idx;
-	int mti = current_mti;
-	int cgi = current_cgi;
+	RowIdx row_idx = current_row_idx;
+	MtiIdx mti = current_mti;
+	CgiIdx cgi = current_cgi;
 	switch (current_note_type) {
 	case TrackerColumn::NoteType::NOTE:
 		break;
@@ -3208,10 +3208,10 @@ void
 Grid::set_underline_current_step_edit_automation_cell ()
 {
 	Gtk::TreeModel::Row& row = current_row;
-	int row_idx = current_row_idx;
-	int mti = current_mti;
-	int mri = current_mri;
-	int cgi = current_cgi;
+	RowIdx row_idx = current_row_idx;
+	MtiIdx mti = current_mti;
+	MriIdx mri = current_mri;
+	CgiIdx cgi = current_cgi;
 	switch (current_automation_type) {
 	case TrackerColumn::AutomationType::AUTOMATION: {
 		std::string val_str = row[columns->automation[mti][cgi]];
@@ -3219,8 +3219,8 @@ Grid::set_underline_current_step_edit_automation_cell ()
 			break;
 		}
 		IDParameter id_param = get_id_param (mti, cgi);
-		double l = lower (current_row, mti, id_param);
-		double u = upper (current_row, mti, id_param);
+		double l = lower (current_row_idx, mti, id_param);
+		double u = upper (current_row_idx, mti, id_param);
 		double mlu = std::max (std::abs (l), std::abs (u));
 		int min_pos = is_int_param (current_mti, current_mri, id_param) ? 0 : MainToolbar::min_position;
 		int max_pos = std::floor (std::log10 (mlu));
@@ -3250,7 +3250,7 @@ Grid::set_underline_current_step_edit_automation_cell ()
 }
 
 void
-Grid::redisplay_audio_track (int mti, const AudioTrackPattern& atp, const AudioTrackPatternPhenomenalDiff* atp_diff)
+Grid::redisplay_audio_track (MtiIdx mti, const AudioTrackPattern& atp, const AudioTrackPatternPhenomenalDiff* atp_diff)
 {
 	// Audio tracks only expose automation (main and processor), the audio
 	// content itself is not represented.  The automation pass below repaints
@@ -3287,7 +3287,7 @@ Grid::column_content_type (const Gtk::TreeViewColumn* col) const
 }
 
 ColumnContentType
-Grid::column_content_type (int col_idx) const
+Grid::column_content_type (ColIdx col_idx) const
 {
 	return column_content_type (to_col (col_idx));
 }
@@ -3299,7 +3299,7 @@ Grid::is_cell_content_compatible (const Gtk::TreeViewColumn* col, ColumnContentT
 }
 
 bool
-Grid::set_cell_content (int row_idx, int col_idx, const std::string& text, ColumnContentType type)
+Grid::set_cell_content (RowIdx row_idx, ColIdx col_idx, const std::string& text, ColumnContentType type)
 {
 	if (!is_cell_defined (row_idx, col_idx)) {
 		return false;
@@ -3311,9 +3311,9 @@ Grid::set_cell_content (int row_idx, int col_idx, const std::string& text, Colum
 	}
 
 	Gtk::TreeModel::Path path = to_path (row_idx);
-	int mti = to_mti (col);
-	int cgi = to_cgi (col);
-	int mri = to_mri (path, col);
+	MtiIdx mti = to_mti (col);
+	CgiIdx cgi = to_cgi (col);
+	MriIdx mri = to_mri (path, col);
 
 	if (is_note_type (col)) {
 		switch (get_note_type (col)) {
@@ -3353,13 +3353,13 @@ Grid::set_cell_content (int row_idx, int col_idx, const std::string& text, Colum
 // TODO: this somewhat duplicates Grid::redisplay_note_foreground.  Is there a
 // way to refactorize that?
 std::string
-Grid::get_cell_content (int row_idx, int col_idx) const
+Grid::get_cell_content (RowIdx row_idx, ColIdx col_idx) const
 {
 	const TreeViewColumn* col = to_col (col_idx);
 	Gtk::TreeModel::Path path = to_path (row_idx);
-	int mti = to_mti (col);
-	int cgi = to_cgi (col);
-	int mri = to_mri (path, col);
+	MtiIdx mti = to_mti (col);
+	CgiIdx cgi = to_cgi (col);
+	MriIdx mri = to_mri (path, col);
 
 	if (is_note_type (col)) {
 		if (!has_note (path, mti, cgi)) {
@@ -3453,8 +3453,8 @@ Grid::interpolate_selection ()
 	}
 
 	const int nrows = std::min (pattern.global_nrows, (int)model->children ().size ());
-	const int top_row_idx = selector.top_row_idx;
-	const int bottom_row_idx = selector.bottom_row_idx;
+	const RowIdx top_row_idx = selector.top_row_idx;
+	const RowIdx bottom_row_idx = selector.bottom_row_idx;
 	const int ncols = (int)get_columns ().size ();
 
 	// Interpolation needs two rows: the top and bottom rows define the
@@ -3464,8 +3464,8 @@ Grid::interpolate_selection ()
 		return;
 	}
 
-	const int left_col_idx = std::max (0, selector.left_col_idx);
-	const int right_col_idx = std::min (ncols - 1, selector.right_col_idx);
+	const ColIdx left_col_idx = std::max (ColIdx (0), selector.left_col_idx);
+	const ColIdx right_col_idx = std::min (ColIdx (ncols - 1), selector.right_col_idx);
 	if (right_col_idx < left_col_idx) {
 		return;
 	}
@@ -3473,7 +3473,7 @@ Grid::interpolate_selection ()
 	{
 		BulkEdit bulk (tracker_editor, _("interpolate"));
 
-		for (int col_idx = left_col_idx; col_idx <= right_col_idx; ++col_idx) {
+		for (ColIdx col_idx = left_col_idx; col_idx <= right_col_idx; ++col_idx) {
 			if (!is_editable (col_idx) || !is_visible (col_idx)) {
 				continue;
 			}
@@ -3483,8 +3483,8 @@ Grid::interpolate_selection ()
 				continue;
 			}
 
-			const int mti = to_mti (col);
-			const int cgi = to_cgi (col);
+			const MtiIdx mti = to_mti (col);
+			const CgiIdx cgi = to_cgi (col);
 			if (mti < 0 || cgi < 0) {
 				continue;
 			}
@@ -3496,7 +3496,7 @@ Grid::interpolate_selection ()
 					continue;
 				}
 
-				int mri_top, mri_bottom;
+				MriIdx mri_top, mri_bottom;
 				NotePtr on_top, off_top, on_bottom, off_bottom;
 				double value_top, value_bottom;
 				if (!note_interpolation_value (top_row_idx, col, mti, cgi, note_type,
@@ -3507,16 +3507,16 @@ Grid::interpolate_selection ()
 				}
 
 				struct NoteDelayEdit {
-					int row_idx;
-					int mri;
+					RowIdx row_idx;
+					MriIdx mri;
 					NotePtr on_note;
 					NotePtr off_note;
 					int value;
 				};
 				std::vector<NoteDelayEdit> delay_edits;
 
-				for (int row_idx = top_row_idx + 1; row_idx < bottom_row_idx; ++row_idx) {
-					int mri;
+				for (RowIdx row_idx = top_row_idx + 1; row_idx < bottom_row_idx; ++row_idx) {
+					MriIdx mri;
 					NotePtr on_note, off_note;
 					double value;
 					if (!note_interpolation_value (row_idx, col, mti, cgi, note_type,
@@ -3563,7 +3563,7 @@ Grid::interpolate_selection ()
 				const TrackerColumn::AutomationType automation_type = get_automation_type (col);
 
 				if (automation_type == TrackerColumn::AutomationType::AUTOMATION) {
-					int mri_top, mri_bottom;
+					MriIdx mri_top, mri_bottom;
 					bool has_event_top, has_event_bottom;
 					double value_top, value_bottom;
 					if (!automation_interpolation_value (top_row_idx, col, mti, cgi, id_param,
@@ -3575,8 +3575,8 @@ Grid::interpolate_selection ()
 						continue;
 					}
 
-					for (int row_idx = top_row_idx + 1; row_idx < bottom_row_idx; ++row_idx) {
-						int mri;
+					for (RowIdx row_idx = top_row_idx + 1; row_idx < bottom_row_idx; ++row_idx) {
+						MriIdx mri;
 						bool has_event;
 						double value;
 						if (!automation_interpolation_value (row_idx, col, mti, cgi, id_param,
@@ -3600,7 +3600,7 @@ Grid::interpolate_selection ()
 					}
 
 				} else if (automation_type == TrackerColumn::AutomationType::AUTOMATION_DELAY) {
-					int mri_top, mri_bottom;
+					MriIdx mri_top, mri_bottom;
 					int delay_top, delay_bottom;
 					if (!automation_interpolation_delay (top_row_idx, col, mti, cgi, id_param,
 					                                     mri_top, delay_top) ||
@@ -3609,8 +3609,9 @@ Grid::interpolate_selection ()
 						continue;
 					}
 
-					for (int row_idx = top_row_idx + 1; row_idx < bottom_row_idx; ++row_idx) {
-						int mri, delay;
+					for (RowIdx row_idx = top_row_idx + 1; row_idx < bottom_row_idx; ++row_idx) {
+						MriIdx mri;
+						int delay;
 						if (!automation_interpolation_delay (row_idx, col, mti, cgi, id_param,
 						                                     mri, delay)) {
 							continue;
@@ -3640,7 +3641,7 @@ Grid::get_time_width () const
 }
 
 int
-Grid::get_track_width (int mti) const
+Grid::get_track_width (MtiIdx mti) const
 {
 	int width = 0;
 	width += left_separator_columns[mti]->get_width ();
@@ -3680,7 +3681,7 @@ Grid::get_track_width (int mti) const
 }
 
 int
-Grid::get_right_separator_width (int mti) const
+Grid::get_right_separator_width (MtiIdx mti) const
 {
 	return right_separator_columns[mti]->get_width ();
 }
@@ -3692,7 +3693,7 @@ Grid::get_track_separator_width () const
 }
 
 std::string
-Grid::get_name (int mti, const IDParameter& id_param, bool shorten) const
+Grid::get_name (MtiIdx mti, const IDParameter& id_param, bool shorten) const
 {
 	std::string long_name = pattern.get_name (mti, id_param);
 	size_t tl = 7;               // target length
@@ -3700,13 +3701,13 @@ Grid::get_name (int mti, const IDParameter& id_param, bool shorten) const
 }
 
 void
-Grid::set_param_enabled (int mti, const IDParameter& id_param, bool enabled)
+Grid::set_param_enabled (MtiIdx mti, const IDParameter& id_param, bool enabled)
 {
 	pattern.set_param_enabled (mti, id_param, enabled);
 }
 
 bool
-Grid::is_param_enabled (int mti, const IDParameter& id_param) const
+Grid::is_param_enabled (MtiIdx mti, const IDParameter& id_param) const
 {
 	return pattern.is_param_enabled (mti, id_param);
 }
@@ -3744,7 +3745,7 @@ Grid::underlined_value (const std::string& val_str) const
 }
 
 bool
-Grid::is_int_param (int mti, int mri, const IDParameter& id_param) const
+Grid::is_int_param (MtiIdx mti, MriIdx mri, const IDParameter& id_param) const
 {
 	return pattern.is_integer (mti, mri, id_param);
 }
@@ -3865,25 +3866,25 @@ Grid::to_path (const std::string& path_str) const
 }
 
 Gtk::TreeModel::Path
-Grid::to_path (int row_idx) const
+Grid::to_path (RowIdx row_idx) const
 {
 	return TreeModel::Path (1U, row_idx);
 }
 
 int
-Grid::get_row_offset (int mti, int mri) const
+Grid::get_row_offset (MtiIdx mti, MriIdx mri) const
 {
 	return pattern.row_offset[mti] + pattern.tps[mti]->midi_track_pattern ()->row_offset[mri];
 }
 
 int
-Grid::get_row_size (int mti, int mri) const
+Grid::get_row_size (MtiIdx mti, MriIdx mri) const
 {
 	return pattern.midi_region_pattern (mti, mri).nrows;
 }
 
 Gtk::TreeModel::Row
-Grid::to_row (int row_idx) const
+Grid::to_row (RowIdx row_idx) const
 {
 	if (!model || row_idx < 0) {
 		return Gtk::TreeModel::Row ();
@@ -3917,98 +3918,98 @@ Grid::to_col_index (const TreeViewColumn* col)
 }
 
 Gtk::TreeViewColumn*
-Grid::to_col (int col_idx)
+Grid::to_col (ColIdx col_idx)
 {
 	return get_column (col_idx);
 }
 
 const Gtk::TreeViewColumn*
-Grid::to_col (int col_idx) const
+Grid::to_col (ColIdx col_idx) const
 {
 	return get_column (col_idx);
 }
 
 bool
-Grid::is_note_displayable (int row_idx, int mti, int mri, int cgi) const
+Grid::is_note_displayable (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	return pattern.is_note_displayable (row_idx, mti, mri, cgi);
 }
 
 bool
-Grid::is_automation_displayable (int row_idx, int mti, int mri, int cgi) const
+Grid::is_automation_displayable (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	IDParameter id_param = get_id_param (mti, cgi);
 	return is_automation_displayable (row_idx, mti, mri, id_param);
 }
 
 bool
-Grid::is_automation_displayable (int row_idx, int mti, int mri, const IDParameter& id_param) const
+Grid::is_automation_displayable (RowIdx row_idx, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const
 {
 	return pattern.is_automation_displayable (row_idx, mti, mri, id_param);
 }
 
 NotePtr
-Grid::get_on_note (const std::string& path, int mti, int cgi) const
+Grid::get_on_note (const std::string& path, MtiIdx mti, CgiIdx cgi) const
 {
 	return get_on_note (to_path (path), mti, cgi);
 }
 
 NotePtr
-Grid::get_on_note (const TreeModel::Path& path, int mti, int cgi) const
+Grid::get_on_note (const TreeModel::Path& path, MtiIdx mti, CgiIdx cgi) const
 {
 	return get_on_note (to_row_index (path), mti, cgi);
 }
 
 NotePtr
-Grid::get_on_note (int row_idx, int mti, int cgi) const
+Grid::get_on_note (RowIdx row_idx, MtiIdx mti, CgiIdx cgi) const
 {
 	return pattern.on_note (row_idx, mti, pattern.to_mri (row_idx, mti), cgi);
 }
 
 NotePtr
-Grid::get_off_note (const std::string& path_str, int mti, int cgi) const
+Grid::get_off_note (const std::string& path_str, MtiIdx mti, CgiIdx cgi) const
 {
 	return get_off_note (to_path (path_str), mti, cgi);
 }
 
 NotePtr
-Grid::get_off_note (const TreeModel::Path& path, int mti, int cgi) const
+Grid::get_off_note (const TreeModel::Path& path, MtiIdx mti, CgiIdx cgi) const
 {
 	return get_off_note (to_row_index (path), mti, cgi);
 }
 
 NotePtr
-Grid::get_off_note (int row_idx, int mti, int cgi) const
+Grid::get_off_note (RowIdx row_idx, MtiIdx mti, CgiIdx cgi) const
 {
 	return pattern.off_note (row_idx, mti, pattern.to_mri (row_idx, mti), cgi);
 }
 
 int
-Grid::get_on_note_delay (NotePtr on_note, int row_idx, int mti, int mri) const
+Grid::get_on_note_delay (NotePtr on_note, RowIdx row_idx, MtiIdx mti, MriIdx mri) const
 {
 	return pattern.region_relative_delay_ticks (on_note->time (), row_idx, mti, mri);
 }
 
 int
-Grid::get_off_note_delay (NotePtr off_note, int row_idx, int mti, int mri) const
+Grid::get_off_note_delay (NotePtr off_note, RowIdx row_idx, MtiIdx mti, MriIdx mri) const
 {
 	return pattern.region_relative_delay_ticks (off_note->end_time (), row_idx, mti, mri);
 }
 
 NotePtr
-Grid::get_note (int row_idx, int mti, int cgi) const
+Grid::get_note (RowIdx row_idx, MtiIdx mti, CgiIdx cgi) const
 {
 	return get_note (to_path (row_idx), mti, cgi);
 }
 
 NotePtr
-Grid::get_note (const std::string& path_str, int mti, int cgi) const
+Grid::get_note (const std::string& path_str, MtiIdx mti, CgiIdx cgi) const
 {
 	return get_note (to_path (path_str), mti, cgi);
 }
 
 NotePtr
-Grid::get_note (const TreeModel::Path& path, int mti, int cgi) const
+Grid::get_note (const TreeModel::Path& path, MtiIdx mti, CgiIdx cgi) const
 {
 	NotePtr on_note = get_on_note (path, mti, cgi);
 	if (on_note) {
@@ -4018,55 +4019,55 @@ Grid::get_note (const TreeModel::Path& path, int mti, int cgi) const
 }
 
 bool
-Grid::has_note (const TreeModel::Path& path, int mti, int cgi) const
+Grid::has_note (const TreeModel::Path& path, MtiIdx mti, CgiIdx cgi) const
 {
 	return get_note (path, mti, cgi) != 0;
 }
 
 void
-Grid::editing_note_started (CellEditable* ed, const std::string& path, int mti, int cgi)
+Grid::editing_note_started (CellEditable* ed, const std::string& path, MtiIdx mti, CgiIdx cgi)
 {
 	edit_col = note_colnum (mti, cgi);
 	editing_started (ed, path, mti, cgi);
 }
 
 void
-Grid::editing_note_channel_started (CellEditable* ed, const std::string& path, int mti, int cgi)
+Grid::editing_note_channel_started (CellEditable* ed, const std::string& path, MtiIdx mti, CgiIdx cgi)
 {
 	edit_col = note_channel_colnum (mti, cgi);
 	editing_started (ed, path, mti, cgi);
 }
 
 void
-Grid::editing_note_velocity_started (CellEditable* ed, const std::string& path, int mti, int cgi)
+Grid::editing_note_velocity_started (CellEditable* ed, const std::string& path, MtiIdx mti, CgiIdx cgi)
 {
 	edit_col = note_velocity_colnum (mti, cgi);
 	editing_started (ed, path, mti, cgi);
 }
 
 void
-Grid::editing_note_delay_started (CellEditable* ed, const std::string& path, int mti, int cgi)
+Grid::editing_note_delay_started (CellEditable* ed, const std::string& path, MtiIdx mti, CgiIdx cgi)
 {
 	edit_col = note_delay_colnum (mti, cgi);
 	editing_started (ed, path, mti, cgi);
 }
 
 void
-Grid::editing_automation_started (CellEditable* ed, const std::string& path, int mti, int cgi)
+Grid::editing_automation_started (CellEditable* ed, const std::string& path, MtiIdx mti, CgiIdx cgi)
 {
 	edit_col = automation_colnum (mti, cgi);
 	editing_started (ed, path, mti, cgi);
 }
 
 void
-Grid::editing_automation_delay_started (CellEditable* ed, const std::string& path, int mti, int cgi)
+Grid::editing_automation_delay_started (CellEditable* ed, const std::string& path, MtiIdx mti, CgiIdx cgi)
 {
 	edit_col = automation_delay_colnum (mti, cgi);
 	editing_started (ed, path, mti, cgi);
 }
 
 void
-Grid::editing_started (CellEditable* ed, const std::string& path, int mti, int cgi)
+Grid::editing_started (CellEditable* ed, const std::string& path, MtiIdx mti, CgiIdx cgi)
 {
 	edit_path = TreePath (path);
 	edit_row_idx = to_row_index (edit_path);
@@ -4115,7 +4116,7 @@ Grid::note_edited (const std::string& path, const std::string& text)
 }
 
 void
-Grid::set_note_text (int row_idx, int mti, int mri, int cgi, const std::string& text)
+Grid::set_note_text (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const std::string& text)
 {
 	std::string norm_text = boost::erase_all_copy (text, " ");
 	bool is_del = norm_text.empty();
@@ -4133,7 +4134,7 @@ Grid::set_note_text (int row_idx, int mti, int mri, int cgi, const std::string& 
 }
 
 void
-Grid::remove_on_notes_update_cmd (int row_idx, int mti, int mri, int cgi, MidiModel::NoteDiffCommand* cmd)
+Grid::remove_on_notes_update_cmd (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, MidiModel::NoteDiffCommand* cmd)
 {
 	RowToNotesRange on_rng = pattern.on_notes_range (row_idx, mti, mri, cgi);
 	for (; on_rng.first != on_rng.second; ++on_rng.first) {
@@ -4142,7 +4143,7 @@ Grid::remove_on_notes_update_cmd (int row_idx, int mti, int mri, int cgi, MidiMo
 }
 
 NotePtr
-Grid::add_new_note (int mti, int mri, int cgi, Temporal::Beats start, Temporal::Beats length,
+Grid::add_new_note (MtiIdx mti, MriIdx mri, CgiIdx cgi, Temporal::Beats start, Temporal::Beats length,
                     uint8_t pitch, uint8_t ch, uint8_t vel, MidiModel::NoteDiffCommand* cmd)
 {
 	NotePtr new_note (new NoteType (ch, start, length, pitch, vel));
@@ -4154,7 +4155,7 @@ Grid::add_new_note (int mti, int mri, int cgi, Temporal::Beats start, Temporal::
 }
 
 std::pair<uint8_t, uint8_t>
-Grid::set_on_note (int row_idx, int mti, int mri, int cgi, uint8_t pitch)
+Grid::set_on_note (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, uint8_t pitch)
 {
 	uint8_t channel = tracker_editor.main_toolbar.channel_spinner.get_value_as_int () - 1;
 	uint8_t velocity = tracker_editor.main_toolbar.velocity_spinner.get_value_as_int ();
@@ -4162,7 +4163,7 @@ Grid::set_on_note (int row_idx, int mti, int mri, int cgi, uint8_t pitch)
 }
 
 std::pair<uint8_t, uint8_t>
-Grid::set_on_note (int row_idx, int mti, int mri, int cgi, uint8_t pitch, uint8_t ch, uint8_t vel)
+Grid::set_on_note (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, uint8_t pitch, uint8_t ch, uint8_t vel)
 {
 	// Ignore *** if configured as such
 	if (skip_note_stars (row_idx, mti, mri, cgi)) {
@@ -4273,7 +4274,7 @@ Grid::set_on_note (int row_idx, int mti, int mri, int cgi, uint8_t pitch, uint8_
 }
 
 void
-Grid::set_off_note (int row_idx, int mti, int mri, int cgi)
+Grid::set_off_note (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi)
 {
 	// Ignore *** if configured as such
 	if (skip_note_stars (row_idx, mti, mri, cgi)) {
@@ -4348,7 +4349,7 @@ Grid::set_off_note (int row_idx, int mti, int mri, int cgi)
 }
 
 void
-Grid::delete_note (int row_idx, int mti, int mri, int cgi)
+Grid::delete_note (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi)
 {
 	// Ignore *** if configured as such
 	if (skip_note_stars (row_idx, mti, mri, cgi)) {
@@ -4390,7 +4391,7 @@ Grid::note_channel_edited (const std::string& path, const std::string& text)
 }
 
 void
-Grid::set_note_channel_text (int row_idx, int mti, int mri, int cgi, const std::string& text)
+Grid::set_note_channel_text (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const std::string& text)
 {
 	// Ignore ***
 	if (!is_note_displayable (row_idx, mti, mri, cgi)) {
@@ -4408,7 +4409,7 @@ Grid::set_note_channel_text (int row_idx, int mti, int mri, int cgi, const std::
 }
 
 void
-Grid::set_note_channel (int mti, int mri, NotePtr note, int ch)
+Grid::set_note_channel (MtiIdx mti, MriIdx mri, NotePtr note, int ch)
 {
 	if (!note) {
 		return;
@@ -4434,7 +4435,7 @@ Grid::note_velocity_edited (const std::string& path, const std::string& text)
 }
 
 void
-Grid::set_note_velocity_text (int row_idx, int mti, int mri, int cgi, const std::string& text)
+Grid::set_note_velocity_text (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const std::string& text)
 {
 	NotePtr note = get_on_note (row_idx, mti, cgi);
 	if (text.empty() || !note) {
@@ -4454,7 +4455,7 @@ Grid::set_note_velocity_text (int row_idx, int mti, int mri, int cgi, const std:
 }
 
 void
-Grid::set_note_velocity (int mti, int mri, NotePtr note, int vel)
+Grid::set_note_velocity (MtiIdx mti, MriIdx mri, NotePtr note, int vel)
 {
 	if (!note) {
 		return;
@@ -4482,7 +4483,7 @@ Grid::note_delay_edited (const std::string& path, const std::string& text)
 }
 
 void
-Grid::set_note_delay_text (int row_idx, int mti, int mri, int cgi, const std::string& text)
+Grid::set_note_delay_text (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const std::string& text)
 {
 	// Ignore ***
 	if (!is_note_displayable (row_idx, mti, mri, cgi)) {
@@ -4497,7 +4498,7 @@ Grid::set_note_delay_text (int row_idx, int mti, int mri, int cgi, const std::st
 }
 
 void
-Grid::set_note_delay (int row_idx, int mti, int mri, int cgi, int delay)
+Grid::set_note_delay (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, int delay)
 {
 	NotePtr on_note = get_on_note (row_idx, mti, cgi);
 	NotePtr off_note = get_off_note (row_idx, mti, cgi);
@@ -4508,7 +4509,7 @@ Grid::set_note_delay (int row_idx, int mti, int mri, int cgi, int delay)
 }
 
 void
-Grid::set_note_delay_update_cmd (NotePtr on_note,  NotePtr off_note, int row_idx, int mti, int mri, int delay, MidiModel::NoteDiffCommand* cmd)
+Grid::set_note_delay_update_cmd (NotePtr on_note,  NotePtr off_note, RowIdx row_idx, MtiIdx mti, MriIdx mri, int delay, MidiModel::NoteDiffCommand* cmd)
 {
 	if (!on_note && !off_note) {
 		return;
@@ -4565,10 +4566,10 @@ Grid::set_note_delay_update_cmd (NotePtr on_note,  NotePtr off_note, int row_idx
 }
 
 bool
-Grid::note_interpolation_value (int row_idx, const Gtk::TreeViewColumn* col,
-                                int mti, int cgi,
+Grid::note_interpolation_value (RowIdx row_idx, const Gtk::TreeViewColumn* col,
+                                MtiIdx mti, CgiIdx cgi,
                                 TrackerColumn::NoteType note_type,
-                                int& mri, NotePtr& on_note, NotePtr& off_note,
+                                MriIdx& mri, NotePtr& on_note, NotePtr& off_note,
                                 double& value)
 {
 	if (!is_cell_defined (row_idx, col)) {
@@ -4612,7 +4613,7 @@ Grid::note_interpolation_value (int row_idx, const Gtk::TreeViewColumn* col,
 }
 
 void
-Grid::set_interpolated_note_value (int row_idx, int mti, int mri, int cgi,
+Grid::set_interpolated_note_value (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi,
                                    TrackerColumn::NoteType note_type,
                                    NotePtr on_note, NotePtr off_note, int value)
 {
@@ -4639,9 +4640,9 @@ Grid::set_interpolated_note_value (int row_idx, int mti, int mri, int cgi,
 }
 
 bool
-Grid::automation_interpolation_value (int row_idx, const Gtk::TreeViewColumn* col,
-                                      int mti, int cgi, const IDParameter& id_param,
-                                      int& mri, bool& has_event, double& value)
+Grid::automation_interpolation_value (RowIdx row_idx, const Gtk::TreeViewColumn* col,
+                                      MtiIdx mti, CgiIdx cgi, const IDParameter& id_param,
+                                      MriIdx& mri, bool& has_event, double& value)
 {
 	if (!is_cell_defined (row_idx, col)) {
 		return false;
@@ -4662,9 +4663,9 @@ Grid::automation_interpolation_value (int row_idx, const Gtk::TreeViewColumn* co
 }
 
 bool
-Grid::automation_interpolation_delay (int row_idx, const Gtk::TreeViewColumn* col,
-                                      int mti, int cgi, const IDParameter& id_param,
-                                      int& mri, int& delay)
+Grid::automation_interpolation_delay (RowIdx row_idx, const Gtk::TreeViewColumn* col,
+                                      MtiIdx mti, CgiIdx cgi, const IDParameter& id_param,
+                                      MriIdx& mri, int& delay)
 {
 	if (!is_cell_defined (row_idx, col)) {
 		return false;
@@ -4686,7 +4687,7 @@ Grid::automation_interpolation_delay (int row_idx, const Gtk::TreeViewColumn* co
 }
 
 void
-Grid::play_note (int mti, uint8_t pitch)
+Grid::play_note (MtiIdx mti, uint8_t pitch)
 {
 	uint8_t ch = tracker_editor.main_toolbar.channel_spinner.get_value_as_int () - 1;
 	uint8_t vel = tracker_editor.main_toolbar.velocity_spinner.get_value_as_int ();
@@ -4694,7 +4695,7 @@ Grid::play_note (int mti, uint8_t pitch)
 }
 
 void
-Grid::play_note (int mti, uint8_t pitch, uint8_t ch, uint8_t vel)
+Grid::play_note (MtiIdx mti, uint8_t pitch, uint8_t ch, uint8_t vel)
 {
 	uint8_t event[3];
 	event[0] = (MIDI_CMD_NOTE_ON | ch);
@@ -4706,7 +4707,7 @@ Grid::play_note (int mti, uint8_t pitch, uint8_t ch, uint8_t vel)
 }
 
 void
-Grid::release_note (int mti, uint8_t pitch)
+Grid::release_note (MtiIdx mti, uint8_t pitch)
 {
 	uint8_t event[3];
 	std::map<uint8_t, uint8_t>::iterator it = pressed_keys_pitch_to_channel.find(pitch);
@@ -4723,7 +4724,7 @@ Grid::release_note (int mti, uint8_t pitch)
 }
 
 void
-Grid::send_live_midi_event (int mti, const uint8_t* buf)
+Grid::send_live_midi_event (MtiIdx mti, const uint8_t* buf)
 {
 	// Only a MIDI track can emit live events; on an audio track pattern
 	// midi_track () is null (and the cursor can sit on such a track's
@@ -4736,7 +4737,7 @@ Grid::send_live_midi_event (int mti, const uint8_t* buf)
 }
 
 void
-Grid::show_preview_row (int row_idx)
+Grid::show_preview_row (RowIdx row_idx)
 {
 	Gtk::TreeModel::Row row = to_row (row_idx);
 
@@ -4974,7 +4975,7 @@ Grid::end_row_preview ()
 }
 
 void
-Grid::set_current_cursor (int row_idx, TreeViewColumn* col, bool set_playhead, bool range_select_allowed)
+Grid::set_current_cursor (RowIdx row_idx, TreeViewColumn* col, bool set_playhead, bool range_select_allowed)
 {
 	if (row_idx != BasePattern::INVALID_ROW) {
 		set_current_cursor (to_path (row_idx), col, set_playhead, range_select_allowed);
@@ -5035,7 +5036,7 @@ Grid::is_current_cursor_defined ()
 }
 
 void
-Grid::set_current_row (int row_idx, bool set_playhead)
+Grid::set_current_row (RowIdx row_idx, bool set_playhead)
 {
 	if (row_idx != BasePattern::INVALID_ROW) {
 		set_current_row (to_path (row_idx), set_playhead);
@@ -5143,8 +5144,8 @@ Grid::set_current_pos (int min_pos, int max_pos)
 void
 Grid::set_selector (const TreeModel::Path& path, const TreeViewColumn* col, bool range_select_allowed)
 {
-	int row_idx = to_row_index (path);
-	int col_idx = to_col_index (col);
+	RowIdx row_idx = to_row_index (path);
+	ColIdx col_idx = to_col_index (col);
 	if (range_select_allowed && is_range_select_modifier_down ()) {
 		_subgrid_selector.set_destination (row_idx, col_idx);
 	} else {
@@ -5155,7 +5156,7 @@ Grid::set_selector (const TreeModel::Path& path, const TreeViewColumn* col, bool
 }
 
 IDParameter
-Grid::get_id_param (int mti, int cgi) const
+Grid::get_id_param (MtiIdx mti, CgiIdx cgi) const
 {
 	IndexBimap::right_const_iterator ac_it = col2auto_cgi[mti].right.find (cgi);
 	if (ac_it == col2auto_cgi[mti].right.end ()) {
@@ -5169,15 +5170,15 @@ Grid::get_id_param (int mti, int cgi) const
 	return it->second;
 }
 
-int
-Grid::to_cgi (int mti, const PBD::ID& id, const Evoral::Parameter& param) const
+CgiIdx
+Grid::to_cgi (MtiIdx mti, const PBD::ID& id, const Evoral::Parameter& param) const
 {
 	IDParameter id_param (id, param);
 	return to_cgi (mti, id_param);
 }
 
-int
-Grid::to_cgi (int mti, const IDParameter& id_param) const
+CgiIdx
+Grid::to_cgi (MtiIdx mti, const IDParameter& id_param) const
 {
 	IndexParamBimap::right_const_iterator cp_it = col2params[mti].right.find (id_param);
 	if (cp_it == col2params[mti].right.end ()) {
@@ -5199,45 +5200,45 @@ Grid::automation_edited (const std::string& path, const std::string& text)
 }
 
 std::vector<Temporal::BBT_Time>
-Grid::get_automation_bbt_seq (int rowi, int mti, int mri, const IDParameter& id_param) const
+Grid::get_automation_bbt_seq (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const
 {
 	return pattern.get_automation_bbt_seq (rowi, mti, mri, id_param);
 }
 
 std::pair<double, bool>
-Grid::get_automation_value (int row_idx, int mti, int mri, int cgi) const
+Grid::get_automation_value (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	IDParameter id_param = get_id_param (mti, cgi);
 	return pattern.get_automation_value (row_idx, mti, mri, id_param);
 }
 
 bool
-Grid::has_automation_value (int row_idx, int mti, int mri, int cgi) const
+Grid::has_automation_value (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	return get_automation_value (row_idx, mti, mri, cgi).second;
 }
 
 std::vector<double>
-Grid::get_automation_value_seq (int rowi, int mti, int mri, const IDParameter& id_param) const
+Grid::get_automation_value_seq (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const
 {
 	return pattern.get_automation_value_seq (rowi, mti, mri, id_param);
 }
 
 double
-Grid::get_automation_interpolation_value (int row_idx, int mti, int mri, int cgi) const
+Grid::get_automation_interpolation_value (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	IDParameter id_param = get_id_param (mti, cgi);
 	return get_automation_interpolation_value (row_idx, mti, mri, id_param);
 }
 
 double
-Grid::get_automation_interpolation_value (int row_idx, int mti, int mri, const IDParameter& id_param) const
+Grid::get_automation_interpolation_value (RowIdx row_idx, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const
 {
 	return pattern.get_automation_interpolation_value (row_idx, mti, mri, id_param);
 }
 
 void
-Grid::set_automation_value_text (int row_idx, int mti, int mri, int cgi, const std::string& text)
+Grid::set_automation_value_text (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const std::string& text)
 {
 	bool is_del = text.empty();
 	bool is_valid = TrackerUtils::is_number<double> (text, base ());
@@ -5255,7 +5256,7 @@ Grid::set_automation_value_text (int row_idx, int mti, int mri, int cgi, const s
 }
 
 void
-Grid::set_automation_value (int row_idx, int mti, int mri, int cgi, double val)
+Grid::set_automation_value (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, double val)
 {
 	// Ignore *** if configured as such
 	if (skip_automation_stars (row_idx, mti, mri, cgi)) {
@@ -5273,7 +5274,7 @@ Grid::set_automation_value (int row_idx, int mti, int mri, int cgi, double val)
 }
 
 void
-Grid::delete_automation_value (int row_idx, int mti, int mri, int cgi)
+Grid::delete_automation_value (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi)
 {
 	// Ignore *** if configured as such
 	if (skip_automation_stars (row_idx, mti, mri, cgi)) {
@@ -5288,7 +5289,7 @@ Grid::delete_automation_value (int row_idx, int mti, int mri, int cgi)
 }
 
 std::vector<int>
-Grid::get_automation_delay_seq (int rowi, int mti, int mri, const IDParameter& id_param) const
+Grid::get_automation_delay_seq (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const
 {
 	return pattern.get_automation_delay_seq (rowi, mti, mri, id_param);
 }
@@ -5301,7 +5302,7 @@ Grid::automation_delay_edited (const std::string& path, const std::string& text)
 }
 
 std::pair<int, bool>
-Grid::get_automation_delay (int row_idx, int mti, int mri, int cgi) const
+Grid::get_automation_delay (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	// Find the parameter to automate
 	IDParameter id_param = get_id_param (mti, cgi);
@@ -5309,20 +5310,20 @@ Grid::get_automation_delay (int row_idx, int mti, int mri, int cgi) const
 }
 
 bool
-Grid::has_automation_delay (int row_idx, int mti, int mri, int cgi) const
+Grid::has_automation_delay (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	return get_automation_delay (row_idx, mti, mri, cgi).second;
 }
 
 void
-Grid::set_automation_delay (int row_idx, int mti, int mri, int cgi, int delay)
+Grid::set_automation_delay (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, int delay)
 {
 	IDParameter id_param = get_id_param (mti, cgi);
 	return pattern.set_automation_delay (delay, row_idx, mti, mri, id_param);
 }
 
 void
-Grid::delete_automation_delay (int row_idx, int mti, int mri, int cgi)
+Grid::delete_automation_delay (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi)
 {
 	if (has_automation_delay (row_idx, mti, mri, cgi)) {
 		set_automation_delay (row_idx, mti, mri, cgi, 0);
@@ -5330,7 +5331,7 @@ Grid::delete_automation_delay (int row_idx, int mti, int mri, int cgi)
 }
 
 void
-Grid::set_automation_delay_text (int row_idx, int mti, int mri, int cgi, const std::string& text)
+Grid::set_automation_delay_text (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const std::string& text)
 {
 	bool is_del = text.empty();
 	bool is_valid = TrackerUtils::is_number<int> (text, base ());
@@ -5355,19 +5356,19 @@ Grid::set_automation_delay_text (int row_idx, int mti, int mri, int cgi, const s
 }
 
 double
-Grid::lower (int row_idx, int mti, const IDParameter& id_param) const
+Grid::lower (RowIdx row_idx, MtiIdx mti, const IDParameter& id_param) const
 {
 	return pattern.tps[mti]->lower (row_idx, id_param);
 }
 
 double
-Grid::upper (int row_idx, int mti, const IDParameter& id_param) const
+Grid::upper (RowIdx row_idx, MtiIdx mti, const IDParameter& id_param) const
 {
 	return pattern.tps[mti]->upper (row_idx, id_param);
 }
 
 void
-Grid::apply_command (int mti, int mri, MidiModel::NoteDiffCommand* cmd)
+Grid::apply_command (MtiIdx mti, MriIdx mri, MidiModel::NoteDiffCommand* cmd)
 {
 	if (!cmd) {
 		return;
@@ -5414,7 +5415,7 @@ Grid::follow_playhead (Temporal::timepos_t pos)
 {
 	if (skip_follow_playhead.empty()) { // Do not skip
 		if (pattern.position <= pos && pos < pattern.end && pos != clock_pos) {
-			int row_idx = pattern.row_at_time (pos);
+			RowIdx row_idx = pattern.row_at_time (pos);
 			if (row_idx != current_row_idx) {
 				if (is_cell_defined (row_idx, current_col)) {
 					set_current_cursor (row_idx, current_col, false, false);
@@ -5469,14 +5470,14 @@ Grid::mk_automation_blank () const
 }
 
 bool
-Grid::skip_note_stars (int row_idx, int mti, int mri, int cgi) const
+Grid::skip_note_stars (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	return !is_note_displayable (row_idx, mti, mri, cgi)
 		and !tracker_editor.main_toolbar.overwrite_star ();
 }
 
 bool
-Grid::skip_automation_stars (int row_idx, int mti, int mri, int cgi) const
+Grid::skip_automation_stars (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	return !is_automation_displayable (row_idx, mti, mri, cgi)
 		and !tracker_editor.main_toolbar.overwrite_star ();
@@ -5517,10 +5518,10 @@ Grid::set_tooltip (int x, int y, bool keyboard_tooltip, const Glib::RefPtr<Gtk::
 	if (!get_path_at_pos(binx, biny, path, col, cellx, celly))
 		return false;
 
-	int row_idx = to_row_index (path);
-	int mti = to_mti (col);
-	int mri = to_mri (path, col);
-	int cgi = to_cgi (col);
+	RowIdx row_idx = to_row_index (path);
+	MtiIdx mti = to_mti (col);
+	MriIdx mri = to_mri (path, col);
+	CgiIdx cgi = to_cgi (col);
 
 	std::string tooltip_msg;
 	if (time_column.get () == col) {
@@ -5564,7 +5565,7 @@ Grid::time_view_tooltip (int x, int y, bool keyboard_tooltip, const Glib::RefPtr
 }
 
 std::string
-Grid::time_tooltip_msg (int row_idx) const
+Grid::time_tooltip_msg (RowIdx row_idx) const
 {
 	Temporal::BBT_Time row_bbt = pattern.earliest_tp->bbt_at_row (row_idx);
 	std::string dec_row = TrackerUtils::num_to_string (row_idx, 10);
@@ -5584,7 +5585,7 @@ Grid::time_tooltip_msg (int row_idx) const
 }
 
 std::string
-Grid::on_note_tooltip_msg (NotePtr on_note, const MidiNotesPattern& mnp, int row_idx, int mti, int mri)
+Grid::on_note_tooltip_msg (NotePtr on_note, const MidiNotesPattern& mnp, RowIdx row_idx, MtiIdx mti, MriIdx mri)
 {
 	std::stringstream ss;
 	Temporal::BBT_Time bbt = mnp.on_note_bbt (on_note);
@@ -5606,7 +5607,7 @@ Grid::on_note_tooltip_msg (NotePtr on_note, const MidiNotesPattern& mnp, int row
 }
 
 std::string
-Grid::off_note_tooltip_msg (NotePtr off_note, const MidiNotesPattern& mnp, int row_idx, int mti, int mri)
+Grid::off_note_tooltip_msg (NotePtr off_note, const MidiNotesPattern& mnp, RowIdx row_idx, MtiIdx mti, MriIdx mri)
 {
 	std::stringstream ss;
 	Temporal::BBT_Time bbt = mnp.off_note_bbt (off_note);
@@ -5624,7 +5625,7 @@ Grid::off_note_tooltip_msg (NotePtr off_note, const MidiNotesPattern& mnp, int r
 }
 
 std::string
-Grid::note_tooltip_msg (int row_idx, int mti, int mri, int cgi)
+Grid::note_tooltip_msg (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi)
 {
 	size_t off_count = pattern.off_notes_count (row_idx, mti, mri, cgi);
 	size_t on_count = pattern.on_notes_count (row_idx, mti, mri, cgi);
@@ -5656,7 +5657,7 @@ Grid::note_tooltip_msg (int row_idx, int mti, int mri, int cgi)
 }
 
 std::string
-Grid::automation_tooltip_msg (int row_idx, int mti, int mri, int cgi)
+Grid::automation_tooltip_msg (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi)
 {
 	IDParameter id_param = get_id_param (mti, cgi);
 	std::stringstream ss;
@@ -5946,7 +5947,7 @@ Grid::setup_init_col ()
 }
 
 void
-Grid::setup_left_separator_column (int mti)
+Grid::setup_left_separator_column (MtiIdx mti)
 {
 	left_separator_columns[mti] = std::make_unique<TreeViewColumn> ("", columns->left_separator[mti]);
 	CellRenderer* left_separator_cellrenderer = left_separator_columns[mti]->get_first_cell_renderer ();
@@ -5962,7 +5963,7 @@ Grid::setup_left_separator_column (int mti)
 }
 
 void
-Grid::setup_region_name_column (int mti)
+Grid::setup_region_name_column (MtiIdx mti)
 {
 	std::string label ("");
 	region_name_columns[mti] = std::make_unique<TreeViewColumn> (label, columns->region_name[mti]);
@@ -5973,7 +5974,7 @@ Grid::setup_region_name_column (int mti)
 }
 
 void
-Grid::setup_note_column (int mti, int cgi)
+Grid::setup_note_column (MtiIdx mti, CgiIdx cgi)
 {
 	note_colnums[mti][cgi] = get_columns ().size ();
 	// TODO: maybe put the information of the mti, cgi, midi_note_type or automation_type in the TreeViewColumn
@@ -5998,7 +5999,7 @@ Grid::setup_note_column (int mti, int cgi)
 }
 
 void
-Grid::setup_note_channel_column (int mti, int cgi)
+Grid::setup_note_channel_column (MtiIdx mti, CgiIdx cgi)
 {
 	note_channel_colnums[mti][cgi] = get_columns ().size ();
 	channel_columns[mti][cgi] = std::make_unique<ChannelColumn> (columns->channel[mti][cgi], mti, cgi);
@@ -6024,7 +6025,7 @@ Grid::setup_note_channel_column (int mti, int cgi)
 }
 
 void
-Grid::setup_note_velocity_column (int mti, int cgi)
+Grid::setup_note_velocity_column (MtiIdx mti, CgiIdx cgi)
 {
 	note_velocity_colnums[mti][cgi] = get_columns ().size ();
 	velocity_columns[mti][cgi] = std::make_unique<VelocityColumn> (columns->velocity[mti][cgi], mti, cgi);
@@ -6055,7 +6056,7 @@ Grid::setup_note_velocity_column (int mti, int cgi)
 }
 
 void
-Grid::setup_note_delay_column (int mti, int cgi)
+Grid::setup_note_delay_column (MtiIdx mti, CgiIdx cgi)
 {
 	note_delay_colnums[mti][cgi] = get_columns ().size ();
 	delay_columns[mti][cgi] = std::make_unique<DelayColumn> (columns->delay[mti][cgi], mti, cgi);
@@ -6081,7 +6082,7 @@ Grid::setup_note_delay_column (int mti, int cgi)
 }
 
 void
-Grid::setup_note_separator_column (int mti, int cgi)
+Grid::setup_note_separator_column (MtiIdx mti, CgiIdx cgi)
 {
 	note_separator_colnums[mti][cgi] = get_columns ().size ();
 	note_separator_columns[mti][cgi] = std::make_unique<TreeViewColumn> ("", columns->_note_empty[mti][cgi]);
@@ -6094,7 +6095,7 @@ Grid::setup_note_separator_column (int mti, int cgi)
 }
 
 void
-Grid::setup_automation_column (int mti, int cgi)
+Grid::setup_automation_column (MtiIdx mti, CgiIdx cgi)
 {
 	automation_colnums[mti][cgi] = get_columns ().size ();
 	automation_columns[mti][cgi] = std::make_unique<AutomationColumn> (columns->automation[mti][cgi], mti, cgi);
@@ -6113,7 +6114,7 @@ Grid::setup_automation_column (int mti, int cgi)
 	automation_cellrenderer->signal_edited ().connect (sigc::mem_fun (*this, &Grid::automation_edited));
 	automation_cellrenderer->property_editable () = true;
 
-	int column = get_columns ().size ();
+	ColIdx column = get_columns ().size ();
 	append_column (*automation_columns[mti][cgi]);
 	col2auto_cgi[mti].insert (IndexBimap::value_type (column, cgi));
 	available_automation_columns[mti].insert (column);
@@ -6121,7 +6122,7 @@ Grid::setup_automation_column (int mti, int cgi)
 }
 
 void
-Grid::setup_automation_delay_column (int mti, int cgi)
+Grid::setup_automation_delay_column (MtiIdx mti, CgiIdx cgi)
 {
 	automation_delay_colnums[mti][cgi] = get_columns ().size ();
 	automation_delay_columns[mti][cgi] = std::make_unique<AutomationDelayColumn> (columns->automation_delay[mti][cgi], mti, cgi);
@@ -6140,13 +6141,13 @@ Grid::setup_automation_delay_column (int mti, int cgi)
 	automation_delay_cellrenderer->signal_edited ().connect (sigc::mem_fun (*this, &Grid::automation_delay_edited));
 	automation_delay_cellrenderer->property_editable () = true;
 
-	int column = get_columns ().size ();
+	ColIdx column = get_columns ().size ();
 	append_column (*automation_delay_columns[mti][cgi]);
 	to_col (column)->set_visible (false);
 }
 
 void
-Grid::setup_automation_separator_column (int mti, int cgi)
+Grid::setup_automation_separator_column (MtiIdx mti, CgiIdx cgi)
 {
 	automation_separator_colnums[mti][cgi] = get_columns ().size ();
 	automation_separator_columns[mti][cgi] = std::make_unique<TreeViewColumn> ("", columns->_automation_empty[mti][cgi]);
@@ -6159,7 +6160,7 @@ Grid::setup_automation_separator_column (int mti, int cgi)
 }
 
 void
-Grid::setup_right_separator_column (int mti)
+Grid::setup_right_separator_column (MtiIdx mti)
 {
 	right_separator_columns[mti] = std::make_unique<TreeViewColumn> ("", columns->right_separator[mti]);
 	CellRenderer* right_separator_cellrenderer = right_separator_columns[mti]->get_first_cell_renderer ();
@@ -6175,7 +6176,7 @@ Grid::setup_right_separator_column (int mti)
 }
 
 void
-Grid::setup_track_separator_column (int mti)
+Grid::setup_track_separator_column (MtiIdx mti)
 {
 	track_separator_columns[mti] = std::make_unique<TreeViewColumn> ("", columns->track_separator[mti]);
 
@@ -6380,7 +6381,7 @@ Grid::stationary() const
 }
 
 bool
-Grid::is_editable (int col_idx) const
+Grid::is_editable (ColIdx col_idx) const
 {
 	return is_editable (const_cast<TreeViewColumn*>(to_col (col_idx)));
 }
@@ -6396,7 +6397,7 @@ Grid::is_editable (TreeViewColumn* col) const
 }
 
 bool
-Grid::is_visible (int col_idx) const
+Grid::is_visible (ColIdx col_idx) const
 {
 	return is_visible (const_cast<TreeViewColumn*>(to_col (col_idx)));
 }
@@ -6410,13 +6411,13 @@ Grid::is_visible (TreeViewColumn* col) const
 }
 
 bool
-Grid::is_cell_defined (int row_idx, int col_idx)
+Grid::is_cell_defined (RowIdx row_idx, ColIdx col_idx)
 {
 	return is_cell_defined (to_path (row_idx), to_col (col_idx));
 }
 
 bool
-Grid::is_cell_defined (int row_idx, const TreeViewColumn* col)
+Grid::is_cell_defined (RowIdx row_idx, const TreeViewColumn* col)
 {
 	return is_cell_defined (to_path (row_idx), col);
 }
@@ -6424,11 +6425,11 @@ Grid::is_cell_defined (int row_idx, const TreeViewColumn* col)
 bool
 Grid::is_cell_defined (const Gtk::TreeModel::Path& path, const TreeViewColumn* col)
 {
-	int row_idx = to_row_index (path);
+	RowIdx row_idx = to_row_index (path);
 	if (row_idx < 0) {
 		return false;
 	}
-	int mti = to_mti (col);
+	MtiIdx mti = to_mti (col);
 	if (mti < 0) {
 		return false;
 	}
@@ -6447,19 +6448,19 @@ Grid::is_cell_defined (const Gtk::TreeModel::Path& path, const TreeViewColumn* c
 }
 
 bool
-Grid::is_region_defined (const Gtk::TreeModel::Path& path, int mti) const
+Grid::is_region_defined (const Gtk::TreeModel::Path& path, MtiIdx mti) const
 {
 	return is_region_defined (to_row_index (path), mti);
 }
 
 bool
-Grid::is_region_defined (int row_idx, int mti) const
+Grid::is_region_defined (RowIdx row_idx, MtiIdx mti) const
 {
 	return pattern.is_region_defined (row_idx, mti);
 }
 
 bool
-Grid::is_automation_defined (int row_idx, int mti, int cgi) const
+Grid::is_automation_defined (RowIdx row_idx, MtiIdx mti, CgiIdx cgi) const
 {
 	IDParameter id_param = get_id_param (mti, cgi);
 	if (id_param == TrackerUtils::defaultIDParameter ()) {
@@ -6470,7 +6471,7 @@ Grid::is_automation_defined (int row_idx, int mti, int cgi) const
 }
 
 bool
-Grid::is_cell_blank (int row_idx, const Gtk::TreeViewColumn* col)
+Grid::is_cell_blank (RowIdx row_idx, const Gtk::TreeViewColumn* col)
 {
 	return is_cell_blank (to_path (row_idx), col);
 }
@@ -6481,27 +6482,27 @@ Grid::is_cell_blank (const Gtk::TreeModel::Path& path, const Gtk::TreeViewColumn
 	if (!is_cell_defined (path, col))
 		return false;
 
-	int mti = to_mti (col);
-	int cgi = to_cgi (col);
+	MtiIdx mti = to_mti (col);
+	CgiIdx cgi = to_cgi (col);
 	if (0 <= mti && 0 <= cgi) {
 		if (is_note_type (col)) {
 			return !has_note (path, mti, cgi);
 		} else {
-			int mri = to_mri (path, col);
+			MriIdx mri = to_mri (path, col);
 			return !has_automation_value (to_row_index (path), mti, mri, cgi);
 		}
 	}
 	return false;
 }
 
-int
+MtiIdx
 Grid::to_mti (const TreeViewColumn* col) const
 {
 	const TrackerColumn* tc = dynamic_cast<const TrackerColumn*> (col);
-	return tc ? tc->mti : -1;
+	return tc ? tc->mti : MtiIdx (-1);
 }
 
-int
+CgiIdx
 Grid::to_cgi (const TreeViewColumn* col) const
 {
 	const TrackerColumn* tc = dynamic_cast<const TrackerColumn*> (col);
@@ -6513,7 +6514,7 @@ Grid::to_cgi (const TreeViewColumn* col) const
 int
 Grid::to_mri (const Gtk::TreeModel::Path& path, const Gtk::TreeViewColumn* col) const
 {
-	int mti = to_mti (col);
+	MtiIdx mti = to_mti (col);
 	if (0 <= mti)
 		return pattern.to_mri (to_row_index (path), mti);
 	return -1;

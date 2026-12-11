@@ -40,7 +40,7 @@ class MidiTrackToolbar : public TrackToolbar
 public:
 	MidiTrackToolbar (TrackerEditor& te,
 	                  MidiTrackPattern& mtp,
-	                  int mti);
+	                  MtiIdx mti);
 	~MidiTrackToolbar ();
 
 	typedef std::map<Evoral::Parameter, Gtk::CheckMenuItem*> ParameterMenuMap;

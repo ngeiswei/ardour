@@ -20,6 +20,8 @@
 #define __ardour_tracker_tracker_column_h_
 
 #include <ytkmm/treemodelcolumn.h>
+
+#include "tracker_indices.h"
 #include <ytkmm/treeviewcolumn.h>
 
 namespace Tracker {
@@ -50,11 +52,11 @@ public:
 
 	TrackerColumn (const Glib::ustring& title,
 	              const Gtk::TreeModelColumn<std::string>& column,
-	              int mti, int cgi,
+	              MtiIdx mti, CgiIdx cgi,
 	              NoteType mnt, AutomationType at);
 
-	int mti; // midi track index
-	int cgi; // either note or automation column group index
+	MtiIdx mti; // midi track index
+	CgiIdx cgi; // either note or automation column group index
 	const NoteType note_type; // NOTE_SEPARATOR means inactive
 	const AutomationType automation_type; // AUTOMATION_SEPARATOR means inactive
 
@@ -65,37 +67,37 @@ public:
 class NoteColumn : public TrackerColumn
 {
 public:
-	NoteColumn (const Gtk::TreeModelColumn<std::string>& column, int mti, int cgi);
+	NoteColumn (const Gtk::TreeModelColumn<std::string>& column, MtiIdx mti, CgiIdx cgi);
 };
 
 class ChannelColumn : public TrackerColumn
 {
 public:
-	ChannelColumn (const Gtk::TreeModelColumn<std::string>& column, int mti, int cgi);
+	ChannelColumn (const Gtk::TreeModelColumn<std::string>& column, MtiIdx mti, CgiIdx cgi);
 };
 
 class VelocityColumn : public TrackerColumn
 {
 public:
-	VelocityColumn (const Gtk::TreeModelColumn<std::string>& column, int mti, int cgi);
+	VelocityColumn (const Gtk::TreeModelColumn<std::string>& column, MtiIdx mti, CgiIdx cgi);
 };
 
 class DelayColumn : public TrackerColumn
 {
 public:
-	DelayColumn (const Gtk::TreeModelColumn<std::string>& column, int mti, int cgi);
+	DelayColumn (const Gtk::TreeModelColumn<std::string>& column, MtiIdx mti, CgiIdx cgi);
 };
 
 class AutomationColumn : public TrackerColumn
 {
 public:
-	AutomationColumn (const Gtk::TreeModelColumn<std::string>& column, int mti, int cgi);
+	AutomationColumn (const Gtk::TreeModelColumn<std::string>& column, MtiIdx mti, CgiIdx cgi);
 };
 
 class AutomationDelayColumn : public TrackerColumn
 {
 public:
-	AutomationDelayColumn (const Gtk::TreeModelColumn<std::string>& column, int mti, int cgi);
+	AutomationDelayColumn (const Gtk::TreeModelColumn<std::string>& column, MtiIdx mti, CgiIdx cgi);
 };
 
 } // ~namespace Tracker

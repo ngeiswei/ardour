@@ -138,35 +138,35 @@ public:
 
 	// Assign an automation parameter to a column and return the corresponding
 	// column index
-	int select_available_automation_column (int mti /* midi track index */);
-	int add_main_automation_column (int mti, const Evoral::Parameter& param);
-	int add_midi_automation_column (int mti, const Evoral::Parameter& param);
-	int add_processor_automation_column (int mti, ProcessorPtr processor,
+	ColIdx select_available_automation_column (MtiIdx mti /* midi track index */);
+	ColIdx add_main_automation_column (MtiIdx mti, const Evoral::Parameter& param);
+	ColIdx add_midi_automation_column (MtiIdx mti, const Evoral::Parameter& param);
+	ColIdx add_processor_automation_column (MtiIdx mti, ProcessorPtr processor,
 	                                     const Evoral::Parameter& what);
 
-	void change_all_channel_tracks_visibility (int mti, bool yn, const Evoral::Parameter& param);
-	void update_automation_column_visibility (int mti, const IDParameter& id_param);
+	void change_all_channel_tracks_visibility (MtiIdx mti, bool yn, const Evoral::Parameter& param);
+	void update_automation_column_visibility (MtiIdx mti, const IDParameter& id_param);
 
 	// Return if the automation column associated to this parameter is currently visible
-	bool is_automation_visible (int mti, const IDParameter& id_param) const;
+	bool is_automation_visible (MtiIdx mti, const IDParameter& id_param) const;
 
-	void set_automation_column_visible (int mti, const IDParameter& id_param, int column, bool showit);
+	void set_automation_column_visible (MtiIdx mti, const IDParameter& id_param, ColIdx column, bool showit);
 
 	// Return true iff there exists some automation in that mti that is visible
-	bool has_visible_automation (int mti) const;
+	bool has_visible_automation (MtiIdx mti) const;
 
 	// Return true if the given column is currently visible
-	bool is_main_column_visible (int column) const;
+	bool is_main_column_visible (ColIdx column) const;
 
 	// Return true if the gain column is visible
-	bool is_gain_visible (int mti) const;
-	bool is_trim_visible (int mti) const;
-	bool is_mute_visible (int mti) const;
-	bool is_pan_visible (int mti) const;
-	void update_gain_column_visibility (int mti);
-	void update_trim_column_visibility (int mti);
-	void update_mute_column_visibility (int mti);
-	void update_pan_columns_visibility (int mti);
+	bool is_gain_visible (MtiIdx mti) const;
+	bool is_trim_visible (MtiIdx mti) const;
+	bool is_mute_visible (MtiIdx mti) const;
+	bool is_pan_visible (MtiIdx mti) const;
+	void update_gain_column_visibility (MtiIdx mti);
+	void update_trim_column_visibility (MtiIdx mti);
+	void update_mute_column_visibility (MtiIdx mti);
+	void update_pan_columns_visibility (MtiIdx mti);
 
 private:
 	// Shared implementation of update_{gain,trim,mute}_column_visibility:
@@ -174,7 +174,7 @@ private:
 	// the menu item state and redisplay.  The column store is passed (rather
 	// than one of its elements by reference) because add_main_automation_column
 	// may rebuild the schema, which clears and refills these vectors.
-	void update_main_automation_column_visibility (int mti, Gtk::CheckMenuItem* item, std::vector<int>& columns, const Evoral::Parameter& param);
+	void update_main_automation_column_visibility (MtiIdx mti, Gtk::CheckMenuItem* item, std::vector<int>& columns, const Evoral::Parameter& param);
 
 public:
 
@@ -183,23 +183,23 @@ public:
 	////////////////////////
 
 	void redisplay_visible_note ();
-	void redisplay_visible_left_separator (int mti) const;
-	int note_colnum (int mti, int cgi /* column group index */) const;
+	void redisplay_visible_left_separator (MtiIdx mti) const;
+	ColIdx note_colnum (MtiIdx mti, CgiIdx cgi /* column group index */) const;
 	void redisplay_visible_channel ();
-	int note_channel_colnum (int mti, int cgi) const;
+	ColIdx note_channel_colnum (MtiIdx mti, CgiIdx cgi) const;
 	void redisplay_visible_velocity ();
-	int note_velocity_colnum (int mti, int cgi) const;
+	ColIdx note_velocity_colnum (MtiIdx mti, CgiIdx cgi) const;
 	void redisplay_visible_delay ();
-	int note_delay_colnum (int mti, int cgi) const;
+	ColIdx note_delay_colnum (MtiIdx mti, CgiIdx cgi) const;
 	void redisplay_visible_note_separator ();
-	int note_separator_colnum (int mti, int cgi) const;
+	ColIdx note_separator_colnum (MtiIdx mti, CgiIdx cgi) const;
 	void redisplay_visible_automation ();
-	int automation_colnum (int mti, int cgi) const;
+	ColIdx automation_colnum (MtiIdx mti, CgiIdx cgi) const;
 	void redisplay_visible_automation_delay ();
-	int automation_delay_colnum (int mti, int cgi) const;
+	ColIdx automation_delay_colnum (MtiIdx mti, CgiIdx cgi) const;
 	void redisplay_visible_automation_separator ();
-	int automation_separator_colnum (int mti, int cgi) const;
-	void redisplay_visible_right_separator (int mti) const;
+	ColIdx automation_separator_colnum (MtiIdx mti, CgiIdx cgi) const;
+	void redisplay_visible_right_separator (MtiIdx mti) const;
 
 	int base () const;
 	bool is_hex () const;
@@ -215,7 +215,7 @@ public:
 	void redisplay_global_columns (); // time, color, font
 
 	// Note: Gtk::TreeModel::Row is TreeRow defined in treeiter.h in gtkmm.
-	void reset_off_on_note (Gtk::TreeModel::Row& row, int mti, int cgi);
+	void reset_off_on_note (Gtk::TreeModel::Row& row, MtiIdx mti, CgiIdx cgi);
 
 	// Set pattern rows_per_beat
 	void set_rows_per_beat (uint16_t rpb, bool refresh=false);
@@ -234,59 +234,59 @@ public:
 	void redisplay_grid_direct_call ();
 	void redisplay_grid_connect_call ();
 	void redisplay_left_right_separator_columns ();
-	void redisplay_left_right_separator_columns (int mti, bool force = true);
+	void redisplay_left_right_separator_columns (MtiIdx mti, bool force = true);
 	void redisplay_left_right_separator_columns (TrackPtr track);
-	void set_right_separator_width (int mti, int width);
-	void redisplay_track_separator (int mti);
+	void set_right_separator_width (MtiIdx mti, int width);
+	void redisplay_track_separator (MtiIdx mti);
 	void redisplay_track_separator_columns ();
-	void redisplay_undefined_notes (Gtk::TreeModel::Row& row, int mti); // Display undefined notes at row and mti
-	void redisplay_undefined_note (Gtk::TreeModel::Row& row, int mti, int cgi); // Display undefined note at row, mti and cgi
-	void redisplay_undefined_automations (Gtk::TreeModel::Row& row, int mti, const ParameterSet& enabled_params);
-	void redisplay_undefined_automation (Gtk::TreeModel::Row& row, int mti, int cgi);
-	void redisplay_note_background (Gtk::TreeModel::Row& row, int mti, int cgi);
-	void redisplay_current_note_cursor (Gtk::TreeModel::Row& row, int mti, int cgi);
-	void redisplay_blank_note_foreground (Gtk::TreeModel::Row& row, int mti, int cgi);
-	void redisplay_automation_background (Gtk::TreeModel::Row& row, int mti, int cgi);
-	void redisplay_note_foreground (Gtk::TreeModel::Row& row, int row_idx, int mti, int mri, int cgi);
-	void redisplay_current_automation_cursor (Gtk::TreeModel::Row& row, int mti, int cgi);
+	void redisplay_undefined_notes (Gtk::TreeModel::Row& row, MtiIdx mti); // Display undefined notes at row and mti
+	void redisplay_undefined_note (Gtk::TreeModel::Row& row, MtiIdx mti, CgiIdx cgi); // Display undefined note at row, mti and cgi
+	void redisplay_undefined_automations (Gtk::TreeModel::Row& row, MtiIdx mti, const ParameterSet& enabled_params);
+	void redisplay_undefined_automation (Gtk::TreeModel::Row& row, MtiIdx mti, CgiIdx cgi);
+	void redisplay_note_background (Gtk::TreeModel::Row& row, MtiIdx mti, CgiIdx cgi);
+	void redisplay_current_note_cursor (Gtk::TreeModel::Row& row, MtiIdx mti, CgiIdx cgi);
+	void redisplay_blank_note_foreground (Gtk::TreeModel::Row& row, MtiIdx mti, CgiIdx cgi);
+	void redisplay_automation_background (Gtk::TreeModel::Row& row, MtiIdx mti, CgiIdx cgi);
+	void redisplay_note_foreground (Gtk::TreeModel::Row& row, RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi);
+	void redisplay_current_automation_cursor (Gtk::TreeModel::Row& row, MtiIdx mti, CgiIdx cgi);
 	void redisplay_current_cursor ();
 	void redisplay_current_row_background ();
-	void redisplay_blank_automation_foreground (Gtk::TreeModel::Row& row, int mti, int cgi);
-	void redisplay_automation (Gtk::TreeModel::Row& row, int row_idx, int mti, int mri, int cgi, const IDParameter& id_param);
-	void redisplay_automation_interpolation (Gtk::TreeModel::Row& row, int row_idx, int mti, int mri, int cgi, const IDParameter& id_param);
-	void redisplay_cell_background (int row_idx, int col_idx);
-	void redisplay_row_background (Gtk::TreeModel::Row& row, int row_idx);
-	void redisplay_row_background_color (Gtk::TreeModel::Row& row, int row_idx, const Gdk::Color& color);
-	void redisplay_row_mti_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const Gdk::Color& color);
-	void redisplay_row_mti_notes_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const Gdk::Color& color);
-	void redisplay_row_mti_automations_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const IDParameterSet& id_params, const Gdk::Color& color);
+	void redisplay_blank_automation_foreground (Gtk::TreeModel::Row& row, MtiIdx mti, CgiIdx cgi);
+	void redisplay_automation (Gtk::TreeModel::Row& row, RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const IDParameter& id_param);
+	void redisplay_automation_interpolation (Gtk::TreeModel::Row& row, RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const IDParameter& id_param);
+	void redisplay_cell_background (RowIdx row_idx, ColIdx col_idx);
+	void redisplay_row_background (Gtk::TreeModel::Row& row, RowIdx row_idx);
+	void redisplay_row_background_color (Gtk::TreeModel::Row& row, RowIdx row_idx, const Gdk::Color& color);
+	void redisplay_row_mti_background_color (Gtk::TreeModel::Row& row, RowIdx row_idx, MtiIdx mti, const Gdk::Color& color);
+	void redisplay_row_mti_notes_background_color (Gtk::TreeModel::Row& row, RowIdx row_idx, MtiIdx mti, const Gdk::Color& color);
+	void redisplay_row_mti_automations_background_color (Gtk::TreeModel::Row& row, RowIdx row_idx, MtiIdx mti, const IDParameterSet& id_params, const Gdk::Color& color);
 	void redisplay_current_row ();
 	void redisplay_pattern ();
-	void redisplay_track (int mti, const TrackPatternPhenomenalDiff* tp_diff = 0);
-	void redisplay_inter_midi_regions (int mti);
-	void redisplay_midi_track (int mti, const MidiTrackPattern& mtp, const MidiTrackPatternPhenomenalDiff* mtp_diff = 0);
-	void redisplay_track_all_automations (int mti, const TrackAllAutomationsPattern& taap, const TrackAllAutomationsPatternPhenomenalDiff* taap_diff = 0);
-	void redisplay_main_automations (int mti, const MainAutomationPattern& map, const AutomationPatternPhenomenalDiff* map_diff = 0);
-	void redisplay_processor_automations (int mti, const ProcessorAutomationPattern& pap, const AutomationPatternPhenomenalDiff* pap_diff = 0);
-	void redisplay_track_automations (int mti, const PBD::ID& id, const TrackAutomationPattern& tap, const AutomationPatternPhenomenalDiff* tap_diff = 0);
-	void redisplay_track_automation_param (int mti, const TrackAutomationPattern& tap, const IDParameter& id_param, const RowsPhenomenalDiff* rows_diff = 0);
-	void redisplay_track_automation_param_row (int mti, int cgi, int row_idx, const TrackAutomationPattern& tap, const IDParameter& id_param);
-	void redisplay_audio_track (int mti, const AudioTrackPattern& atp, const AudioTrackPatternPhenomenalDiff* atp_diff = 0);
+	void redisplay_track (MtiIdx mti, const TrackPatternPhenomenalDiff* tp_diff = 0);
+	void redisplay_inter_midi_regions (MtiIdx mti);
+	void redisplay_midi_track (MtiIdx mti, const MidiTrackPattern& mtp, const MidiTrackPatternPhenomenalDiff* mtp_diff = 0);
+	void redisplay_track_all_automations (MtiIdx mti, const TrackAllAutomationsPattern& taap, const TrackAllAutomationsPatternPhenomenalDiff* taap_diff = 0);
+	void redisplay_main_automations (MtiIdx mti, const MainAutomationPattern& map, const AutomationPatternPhenomenalDiff* map_diff = 0);
+	void redisplay_processor_automations (MtiIdx mti, const ProcessorAutomationPattern& pap, const AutomationPatternPhenomenalDiff* pap_diff = 0);
+	void redisplay_track_automations (MtiIdx mti, const PBD::ID& id, const TrackAutomationPattern& tap, const AutomationPatternPhenomenalDiff* tap_diff = 0);
+	void redisplay_track_automation_param (MtiIdx mti, const TrackAutomationPattern& tap, const IDParameter& id_param, const RowsPhenomenalDiff* rows_diff = 0);
+	void redisplay_track_automation_param_row (MtiIdx mti, CgiIdx cgi, RowIdx row_idx, const TrackAutomationPattern& tap, const IDParameter& id_param);
+	void redisplay_audio_track (MtiIdx mti, const AudioTrackPattern& atp, const AudioTrackPatternPhenomenalDiff* atp_diff = 0);
 
 	// Redisplay MIDI region, including notes and automations
-	void redisplay_midi_region (int mti, int mri, const MidiRegionPattern& mrp, const MidiRegionPatternPhenomenalDiff* mrp_diff = 0);
-	void redisplay_region_notes (int mti, int mri, const MidiNotesPattern& mnp, const MidiNotesPatternPhenomenalDiff* mnp_diff = 0);
-	void redisplay_region_automations (int mti, int mri, const MidiRegionAutomationPattern& mrap, const MidiRegionAutomationPatternPhenomenalDiff* mnp_diff = 0);
-	void redisplay_region_automation_param (int mti, int mri, const MidiRegionAutomationPattern& mrap, const Evoral::Parameter& param, const RowsPhenomenalDiff* rows_diff = 0);
-	void redisplay_region_automation_param_row (int mti, int mri, int cgi, int row_idx, const MidiRegionAutomationPattern& mrap, const Evoral::Parameter& param);
-	void redisplay_note_column (int mti, int mri, int cgi, const MidiNotesPattern& mnp, const RowsPhenomenalDiff* rows_diff = 0);
-	void redisplay_note (int mti, int mri, int cgi, int row_idx, const MidiNotesPattern& mnp);
-	void redisplay_note_row (Gtk::TreeModel::Row& row, int mti, int mri, int cgi, int row_idx, const MidiNotesPattern& mnp);
-	void note_cell_data (Gtk::CellRenderer* renderer, const Gtk::TreeModel::iterator& iter, int mti, int cgi, TrackerColumn::NoteType type);
+	void redisplay_midi_region (MtiIdx mti, MriIdx mri, const MidiRegionPattern& mrp, const MidiRegionPatternPhenomenalDiff* mrp_diff = 0);
+	void redisplay_region_notes (MtiIdx mti, MriIdx mri, const MidiNotesPattern& mnp, const MidiNotesPatternPhenomenalDiff* mnp_diff = 0);
+	void redisplay_region_automations (MtiIdx mti, MriIdx mri, const MidiRegionAutomationPattern& mrap, const MidiRegionAutomationPatternPhenomenalDiff* mnp_diff = 0);
+	void redisplay_region_automation_param (MtiIdx mti, MriIdx mri, const MidiRegionAutomationPattern& mrap, const Evoral::Parameter& param, const RowsPhenomenalDiff* rows_diff = 0);
+	void redisplay_region_automation_param_row (MtiIdx mti, MriIdx mri, CgiIdx cgi, RowIdx row_idx, const MidiRegionAutomationPattern& mrap, const Evoral::Parameter& param);
+	void redisplay_note_column (MtiIdx mti, MriIdx mri, CgiIdx cgi, const MidiNotesPattern& mnp, const RowsPhenomenalDiff* rows_diff = 0);
+	void redisplay_note (MtiIdx mti, MriIdx mri, CgiIdx cgi, RowIdx row_idx, const MidiNotesPattern& mnp);
+	void redisplay_note_row (Gtk::TreeModel::Row& row, MtiIdx mti, MriIdx mri, CgiIdx cgi, RowIdx row_idx, const MidiNotesPattern& mnp);
+	void note_cell_data (Gtk::CellRenderer* renderer, const Gtk::TreeModel::iterator& iter, MtiIdx mti, CgiIdx cgi, TrackerColumn::NoteType type);
 	void redisplay_selection ();
-	void redisplay_cell_selection (int row_idx, int col_idx);
-	void redisplay_note_cell_selection (int row_idx, const Gtk::TreeViewColumn* col);
-	void redisplay_automation_cell_selection (int row_idx, const Gtk::TreeViewColumn* col);
+	void redisplay_cell_selection (RowIdx row_idx, ColIdx col_idx);
+	void redisplay_note_cell_selection (RowIdx row_idx, const Gtk::TreeViewColumn* col);
+	void redisplay_automation_cell_selection (RowIdx row_idx, const Gtk::TreeViewColumn* col);
 	void remove_unused_rows ();
 	void unset_underline_current_step_edit_cell ();
 	void unset_underline_current_step_edit_note_cell ();
@@ -298,15 +298,15 @@ public:
 	// Modifier/Accessor
 	// Return false if the cell is not defined or if the content type does not
 	// match the destination column.
-	bool set_cell_content (int row_idx, int col_idx, const std::string& text, ColumnContentType type);
+	bool set_cell_content (RowIdx row_idx, ColIdx col_idx, const std::string& text, ColumnContentType type);
 
 	// Return the type of content accepted by the given column: NOTE for the
 	// note-name column, VALUE for the numeric columns, EMPTY otherwise.
-	ColumnContentType column_content_type (int col_idx) const;
+	ColumnContentType column_content_type (ColIdx col_idx) const;
 
 	// Return the content of a cell or an empty string if it is blank, *** or
 	// interpolated.  Used for copy/cut/paste.
-	std::string get_cell_content (int row_idx, int col_idx) const;
+	std::string get_cell_content (RowIdx row_idx, ColIdx col_idx) const;
 
 	// Interpolate the values in the current subgrid selection.  This is a no-op
 	// unless the selection spans at least two rows and each processed column
@@ -315,15 +315,15 @@ public:
 
 	// To align grid header
 	int get_time_width () const;
-	int get_track_width (int mti) const;
-	int get_right_separator_width (int mti) const;
-	int get_track_width_without_right (int mti) const;
+	int get_track_width (MtiIdx mti) const;
+	int get_right_separator_width (MtiIdx mti) const;
+	int get_track_width_without_right (MtiIdx mti) const;
 	int get_track_separator_width () const;
 
-	std::string get_name (int mti, const IDParameter& id_param, bool shorten=true) const;
+	std::string get_name (MtiIdx mti, const IDParameter& id_param, bool shorten=true) const;
 
-	void set_param_enabled (int mti, const IDParameter& id_param, bool enabled);
-	bool is_param_enabled (int mti, const IDParameter& id_param) const;
+	void set_param_enabled (MtiIdx mti, const IDParameter& id_param, bool enabled);
+	bool is_param_enabled (MtiIdx mti, const IDParameter& id_param) const;
 
 	// Render a val with the position to be affected by step editing underlined
 	Pango::AttrList char_underline (int ul_idx) const;
@@ -331,7 +331,7 @@ public:
 	std::pair<std::string, Pango::AttrList> underlined_value (float val) const;
 	std::pair<std::string, Pango::AttrList> underlined_value (const std::string& val_str) const;
 
-	bool is_int_param (int mti, int mri, const IDParameter& id_param) const;
+	bool is_int_param (MtiIdx mti, MriIdx mri, const IDParameter& id_param) const;
 
 	// Call on user preference change
 	void parameter_changed (const std::string& p);
@@ -382,16 +382,16 @@ public:
 	// Location associated to current cursor
 	Temporal::Beats current_beats;
 	Gtk::TreeModel::Path current_path;
-	int current_row_idx;
+	RowIdx current_row_idx;
 	Gtk::TreeModel::Row current_row;
-	int current_col_idx;
+	ColIdx current_col_idx;
 	Gtk::TreeViewColumn* current_col;
-	int current_mti; // multi track index
+	MtiIdx current_mti; // multi track index
 	TrackPattern* previous_tp;
 	TrackPattern* current_tp;
-	int current_mri; // midi region index
-	int current_cgi; // column group index
-	int current_pos; // toolbar position, once adjusted
+	MriIdx current_mri; // midi region index
+	CgiIdx current_cgi; // column group index
+	ColIdx current_pos; // toolbar position, once adjusted
 
 	TrackerColumn::NoteType current_note_type; // NOTE_SEPARATOR means inactive
 	TrackerColumn::AutomationType current_automation_type; // AUTOMATION_SEPARATOR means inactive
@@ -436,11 +436,11 @@ private:
 	void connect_tooltips ();
 	bool set_tooltip (int x, int y, bool keyboard_tooltip, const Glib::RefPtr<Gtk::Tooltip>& tooltip);
 	bool time_view_tooltip (int x, int y, bool keyboard_tooltip, const Glib::RefPtr<Gtk::Tooltip>& tooltip);
-	std::string time_tooltip_msg (int row_idx) const;
-	std::string off_note_tooltip_msg (NotePtr off_note, const MidiNotesPattern& mnp, int row_idx, int mti, int mri);
-	std::string on_note_tooltip_msg (NotePtr on_note, const MidiNotesPattern& mnp, int row_idx, int mti, int mri);
-	std::string note_tooltip_msg (int row_idx, int mti, int mri, int cgi);
-	std::string automation_tooltip_msg (int row_idx, int mti, int mri, int cgi);
+	std::string time_tooltip_msg (RowIdx row_idx) const;
+	std::string off_note_tooltip_msg (NotePtr off_note, const MidiNotesPattern& mnp, RowIdx row_idx, MtiIdx mti, MriIdx mri);
+	std::string on_note_tooltip_msg (NotePtr on_note, const MidiNotesPattern& mnp, RowIdx row_idx, MtiIdx mti, MriIdx mri);
+	std::string note_tooltip_msg (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi);
+	std::string automation_tooltip_msg (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi);
 
 	// Draw dashed lines at the start and end of each region on top of the
 	// rendered cells.  Connected to the TreeView's expose-event signal, which
@@ -449,7 +449,7 @@ private:
 
 	// Return the set of global row indices at which the regions of track mti
 	// begin or end (the end being the first row past the region).
-	std::set<int> region_boundary_rows (int mti) const;
+	std::set<RowIdx> region_boundary_rows (MtiIdx mti) const;
 
 	void connect_events ();
 	void setup_tree_view ();
@@ -473,18 +473,18 @@ public:
 	void setup_init_row ();
 	void setup_init_col ();
 private:
-	void setup_left_separator_column (int mti);
-	void setup_region_name_column (int mti);
-	void setup_note_column (int mti, int cgi);
-	void setup_note_channel_column (int mti, int cgi);
-	void setup_note_velocity_column (int mti, int cgi);
-	void setup_note_delay_column (int mti, int cgi);
-	void setup_note_separator_column (int mti, int cgi);
-	void setup_automation_column (int mti, int cgi);
-	void setup_automation_delay_column (int mti, int cgi);
-	void setup_automation_separator_column (int mti, int cgi);
-	void setup_right_separator_column (int mti);
-	void setup_track_separator_column (int mti);
+	void setup_left_separator_column (MtiIdx mti);
+	void setup_region_name_column (MtiIdx mti);
+	void setup_note_column (MtiIdx mti, CgiIdx cgi);
+	void setup_note_channel_column (MtiIdx mti, CgiIdx cgi);
+	void setup_note_velocity_column (MtiIdx mti, CgiIdx cgi);
+	void setup_note_delay_column (MtiIdx mti, CgiIdx cgi);
+	void setup_note_separator_column (MtiIdx mti, CgiIdx cgi);
+	void setup_automation_column (MtiIdx mti, CgiIdx cgi);
+	void setup_automation_delay_column (MtiIdx mti, CgiIdx cgi);
+	void setup_automation_separator_column (MtiIdx mti, CgiIdx cgi);
+	void setup_right_separator_column (MtiIdx mti);
+	void setup_track_separator_column (MtiIdx mti);
 
 	/////////////////////
 	// Action Utils    //
@@ -569,29 +569,29 @@ private:
 	int to_row_index (const std::string& path_str) const;
 	int to_row_index (const Gtk::TreeModel::Path& path) const;
 	Gtk::TreeModel::Path to_path (const std::string& path_str) const;
-	Gtk::TreeModel::Path to_path (int row_idx) const;
+	Gtk::TreeModel::Path to_path (RowIdx row_idx) const;
 
 	// TODO: replace all fucking integer types by int, all over the code!
-	int get_row_offset (int mti, int mri) const;
-	int get_row_size (int mti, int mri) const;
+	int get_row_offset (MtiIdx mti, MriIdx mri) const;
+	int get_row_size (MtiIdx mti, MriIdx mri) const;
 
 	// Return the row corresponding to a given row index.  Should only be called
 	// with positive or null index, otherwise the output is undetermined.
-	Gtk::TreeModel::Row to_row (int row_idx) const;
+	Gtk::TreeModel::Row to_row (RowIdx row_idx) const;
 
 	// Return the column index of a tree view column, -1 if col doesn't exist.
 	int to_col_index (const Gtk::TreeViewColumn* col);
 
 	// Return the TreeViewColumn pointing to the given column index, or
 	// NULL if it doesn't exist.
-	Gtk::TreeViewColumn* to_col (int col_idx);
-	const Gtk::TreeViewColumn* to_col (int col_idx) const;
+	Gtk::TreeViewColumn* to_col (ColIdx col_idx);
+	const Gtk::TreeViewColumn* to_col (ColIdx col_idx) const;
 
 	// Play note
-	void play_note (int mti, uint8_t pitch);
-	void play_note (int mti, uint8_t pitch, uint8_t ch, uint8_t vel);
-	void release_note (int mti, uint8_t pitch);
-	void send_live_midi_event (int mti, const uint8_t* buf);
+	void play_note (MtiIdx mti, uint8_t pitch);
+	void play_note (MtiIdx mti, uint8_t pitch, uint8_t ch, uint8_t vel);
+	void release_note (MtiIdx mti, uint8_t pitch);
+	void send_live_midi_event (MtiIdx mti, const uint8_t* buf);
 
 	// Row preview (see preview_row()).  This deliberately keeps its own note
 	// state instead of using _note_tracker, so that a preview in progress
@@ -611,11 +611,11 @@ private:
 	void end_row_preview ();
 
 	// Light up the row being auditioned, and restore it afterwards.
-	void show_preview_row (int row_idx);
+	void show_preview_row (RowIdx row_idx);
 	void hide_preview_row ();
 
 	// Set current cursor
-	void set_current_cursor (int row_idx, Gtk::TreeViewColumn* col, bool set_playhead=false, bool range_select_allowed=true);
+	void set_current_cursor (RowIdx row_idx, Gtk::TreeViewColumn* col, bool set_playhead=false, bool range_select_allowed=true);
 	void set_current_cursor (const Gtk::TreeModel::Path& path, Gtk::TreeViewColumn* col, bool set_playhead=false, bool range_select_allowed=true);
 
 	// Return true iff the current column is defined
@@ -627,7 +627,7 @@ private:
 
 	// Set current row, including drawing row background.  If row_idx is
 	// INVALID_ROW then do not do anything.
-	void set_current_row (int row_idx, bool set_playhead=false);
+	void set_current_row (RowIdx row_idx, bool set_playhead=false);
 	void set_current_row (const Gtk::TreeModel::Path& path, bool set_playhead=false);
 
 	// Set current col, including selecting track and drawing cursor background
@@ -670,33 +670,33 @@ private:
 	// Check whether a given column is editable. Note, due to technical reasons
 	// outside of our control col cannot be const.
 public:
-	bool is_editable (int col_idx) const; // Accessed by SubgridSelector
+	bool is_editable (ColIdx col_idx) const; // Accessed by SubgridSelector
 	// TODO: see if we can constify col using const_cast in the code
 	bool is_editable (Gtk::TreeViewColumn* col) const;
-	bool is_visible (int col_idx) const;  // Accessed by SubgridSelector
+	bool is_visible (ColIdx col_idx) const;  // Accessed by SubgridSelector
 	// TODO: see if we can constify col using const_cast in the code
 	bool is_visible (Gtk::TreeViewColumn* col) const;
 
 	// Check if the cell is defined and editable
 	// Warning: can't be const because of to_col_index
-	bool is_cell_defined (int row_idx, int col_idx); // Accessed by SubgridSelector
+	bool is_cell_defined (RowIdx row_idx, ColIdx col_idx); // Accessed by SubgridSelector
 private:
-	bool is_cell_defined (int row_idx, const Gtk::TreeViewColumn* col);
+	bool is_cell_defined (RowIdx row_idx, const Gtk::TreeViewColumn* col);
 	bool is_cell_defined (const Gtk::TreeModel::Path& path, const Gtk::TreeViewColumn* col);
-	bool is_region_defined (const Gtk::TreeModel::Path& path, int mti) const;
-	bool is_region_defined (int row_idx, int mti) const;
-	bool is_automation_defined (int row_idx, int mti, int cgi) const;
+	bool is_region_defined (const Gtk::TreeModel::Path& path, MtiIdx mti) const;
+	bool is_region_defined (RowIdx row_idx, MtiIdx mti) const;
+	bool is_automation_defined (RowIdx row_idx, MtiIdx mti, CgiIdx cgi) const;
 
 	// Check if the cell is blank, that is it is defined and editable but
 	// contains no datum. Warning: cannot be const due to is_cell_defined.
-	bool is_cell_blank (int row_idx, const Gtk::TreeViewColumn* col);
+	bool is_cell_blank (RowIdx row_idx, const Gtk::TreeViewColumn* col);
 	bool is_cell_blank (const Gtk::TreeModel::Path& path, const Gtk::TreeViewColumn* col);
 
 	// Return true iff the given note/automation column indices address an
 	// allocated model column.  Used to make redisplay_* robust against
 	// separator / non-data columns and stale indices.
-	bool is_valid_note_column (int mti, int cgi) const;
-	bool is_valid_automation_column (int mti, int cgi) const;
+	bool is_valid_note_column (MtiIdx mti, CgiIdx cgi) const;
+	bool is_valid_automation_column (MtiIdx mti, CgiIdx cgi) const;
 
 	// Return the content type accepted by the given column.
 	ColumnContentType column_content_type (const Gtk::TreeViewColumn* col) const;
@@ -705,10 +705,10 @@ private:
 	bool is_cell_content_compatible (const Gtk::TreeViewColumn* col, ColumnContentType type) const;
 
 	// Return mti corresponding col, or -1 if invalid
-	int to_mti (const Gtk::TreeViewColumn* col) const;
+	MtiIdx to_mti (const Gtk::TreeViewColumn* col) const;
 
 	// Return cgi (either note or automation) corresponding to col, or -1 if invalid
-	int to_cgi (const Gtk::TreeViewColumn* col) const;
+	CgiIdx to_cgi (const Gtk::TreeViewColumn* col) const;
 
 	// Return mri corresponding to the cell at the given path and col, or -1 if
 	// invalid. Note: method cannot be cosnt due to the use of to_row_index.
@@ -775,37 +775,37 @@ private:
 
 	// Whether a note or automation is dispayable, if not then it's
 	// content is replaced by ***
-	bool is_note_displayable (int row_idx, int mti, int mri, int cgi) const;
-	bool is_automation_displayable (int row_idx, int mti, int mri, int cgi) const;
-	bool is_automation_displayable (int row_idx, int mti, int mri, const IDParameter& id_param) const;
+	bool is_note_displayable (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
+	bool is_automation_displayable (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
+	bool is_automation_displayable (RowIdx row_idx, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const;
 
 	// Get note from path, mti and cgi
-	NotePtr get_on_note (const std::string& path, int mti, int cgi) const;
-	NotePtr get_on_note (const Gtk::TreeModel::Path& path, int mri, int cgi) const;
-	NotePtr get_on_note (int row_idx, int mti, int cgi) const;
-	NotePtr get_off_note (const std::string& path, int mti, int cgi) const;
-	NotePtr get_off_note (const Gtk::TreeModel::Path& path, int mti, int cgi) const;
-	NotePtr get_off_note (int row_idx, int mti, int cgi) const;
+	NotePtr get_on_note (const std::string& path, MtiIdx mti, CgiIdx cgi) const;
+	NotePtr get_on_note (const Gtk::TreeModel::Path& path, MtiIdx mti, CgiIdx cgi) const;
+	NotePtr get_on_note (RowIdx row_idx, MtiIdx mti, CgiIdx cgi) const;
+	NotePtr get_off_note (const std::string& path, MtiIdx mti, CgiIdx cgi) const;
+	NotePtr get_off_note (const Gtk::TreeModel::Path& path, MtiIdx mti, CgiIdx cgi) const;
+	NotePtr get_off_note (RowIdx row_idx, MtiIdx mti, CgiIdx cgi) const;
 
 	// Get on/off note delay
-	int get_on_note_delay (NotePtr on_note, int row_idx, int mti, int mri) const;
-	int get_off_note_delay (NotePtr off_note, int row_idx, int mti, int mri) const;
+	int get_on_note_delay (NotePtr on_note, RowIdx row_idx, MtiIdx mti, MriIdx mri) const;
+	int get_off_note_delay (NotePtr off_note, RowIdx row_idx, MtiIdx mti, MriIdx mri) const;
 
 	// Get on or off note from path, mti and cgi.
-	NotePtr get_note (int row_idx, int mti, int cgi) const;
-	NotePtr get_note (const std::string& path, int mti, int cgi) const;
-	NotePtr get_note (const Gtk::TreeModel::Path& path, int mti, int cgi) const;
+	NotePtr get_note (RowIdx row_idx, MtiIdx mti, CgiIdx cgi) const;
+	NotePtr get_note (const std::string& path, MtiIdx mti, CgiIdx cgi) const;
+	NotePtr get_note (const Gtk::TreeModel::Path& path, MtiIdx mti, CgiIdx cgi) const;
 
 	// Return true iff there is at least on or off note at this position.
-	bool has_note (const Gtk::TreeModel::Path& path, int mti, int cgi) const;
+	bool has_note (const Gtk::TreeModel::Path& path, MtiIdx mti, CgiIdx cgi) const;
 
-	void editing_note_started (Gtk::CellEditable*, const std::string& path, int mti, int cgi);
-	void editing_note_channel_started (Gtk::CellEditable*, const std::string& path, int mti, int cgi);
-	void editing_note_velocity_started (Gtk::CellEditable*, const std::string& path, int mti, int cgi);
-	void editing_note_delay_started (Gtk::CellEditable*, const std::string& path, int mti, int cgi);
-	void editing_automation_started (Gtk::CellEditable*, const std::string& path, int mti, int cgi);
-	void editing_automation_delay_started (Gtk::CellEditable*, const std::string& path, int mti, int cgi);
-	void editing_started (Gtk::CellEditable*, const std::string& path, int mti, int cgi);
+	void editing_note_started (Gtk::CellEditable*, const std::string& path, MtiIdx mti, CgiIdx cgi);
+	void editing_note_channel_started (Gtk::CellEditable*, const std::string& path, MtiIdx mti, CgiIdx cgi);
+	void editing_note_velocity_started (Gtk::CellEditable*, const std::string& path, MtiIdx mti, CgiIdx cgi);
+	void editing_note_delay_started (Gtk::CellEditable*, const std::string& path, MtiIdx mti, CgiIdx cgi);
+	void editing_automation_started (Gtk::CellEditable*, const std::string& path, MtiIdx mti, CgiIdx cgi);
+	void editing_automation_delay_started (Gtk::CellEditable*, const std::string& path, MtiIdx mti, CgiIdx cgi);
+	void editing_started (Gtk::CellEditable*, const std::string& path, MtiIdx mti, CgiIdx cgi);
 
 	void clear_editables ();
 	void editing_canceled ();
@@ -813,118 +813,118 @@ private:
 	// Midi note callbacks
 	uint8_t parse_pitch (const std::string& text) const;
 	void note_edited (const std::string& path, const std::string& text);
-	void set_note_text (int row_idx, int mti, int mri, int cgi, const std::string& text);
+	void set_note_text (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const std::string& text);
 
 	// Set a new on note (resp. off note, or none) on the grid. The
 	// return pair of set_on_note is the channel and velocity of the
 	// new note. It is returned to be passed to play_note.
-	std::pair<uint8_t, uint8_t> set_on_note (int row_idx, int mti, int mri, int cgi, uint8_t pitch);
-	std::pair<uint8_t, uint8_t> set_on_note (int row_idx, int mti, int mri, int cgi, uint8_t pitch, uint8_t ch, uint8_t vel);
-	void set_off_note (int row_idx, int mti, int mri, int cgi);
-	void delete_note (int row_idx, int mti, int mri, int cgi);
+	std::pair<uint8_t, uint8_t> set_on_note (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, uint8_t pitch);
+	std::pair<uint8_t, uint8_t> set_on_note (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, uint8_t pitch, uint8_t ch, uint8_t vel);
+	void set_off_note (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi);
+	void delete_note (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi);
 
 	// Remove all on notes at the given cell, recording the removals in cmd.
-	void remove_on_notes_update_cmd (int row_idx, int mti, int mri, int cgi, ARDOUR::MidiModel::NoteDiffCommand* cmd);
+	void remove_on_notes_update_cmd (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, ARDOUR::MidiModel::NoteDiffCommand* cmd);
 
 	// Create a note starting at start with the given length, add it to cmd and
 	// pre-emptively add it to the pattern so that it knows in which track it is
 	// supposed to be.  Return the new note.
-	NotePtr add_new_note (int mti, int mri, int cgi, Temporal::Beats start, Temporal::Beats length,
+	NotePtr add_new_note (MtiIdx mti, MriIdx mri, CgiIdx cgi, Temporal::Beats start, Temporal::Beats length,
 	                      uint8_t pitch, uint8_t ch, uint8_t vel, ARDOUR::MidiModel::NoteDiffCommand* cmd);
 
 	void note_channel_edited (const std::string& path, const std::string& text);
-	void set_note_channel_text (int row_idx, int mti, int mri, int cgi, const std::string& text);
-	void set_note_channel (int mti, int mri, NotePtr note, int ch);
+	void set_note_channel_text (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const std::string& text);
+	void set_note_channel (MtiIdx mti, MriIdx mri, NotePtr note, int ch);
 
 	void note_velocity_edited (const std::string& path, const std::string& text);
-	void set_note_velocity_text (int row_idx, int mti, int mri, int cgi, const std::string& text);
-	void set_note_velocity (int mti, int mri, NotePtr note, int vel);
+	void set_note_velocity_text (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const std::string& text);
+	void set_note_velocity (MtiIdx mti, MriIdx mri, NotePtr note, int vel);
 
 	void note_delay_edited (const std::string& path, const std::string& text);
-	void set_note_delay_text (int row_idx, int mti, int mri, int cgi, const std::string& text);
-	void set_note_delay (int row_idx, int mti, int mri, int cgi, int delay);
-	void set_note_delay_update_cmd (NotePtr on_note,  NotePtr off_note, int row_idx, int mti, int mri, int delay, ARDOUR::MidiModel::NoteDiffCommand* cmd);
+	void set_note_delay_text (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const std::string& text);
+	void set_note_delay (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, int delay);
+	void set_note_delay_update_cmd (NotePtr on_note,  NotePtr off_note, RowIdx row_idx, MtiIdx mti, MriIdx mri, int delay, ARDOUR::MidiModel::NoteDiffCommand* cmd);
 
 	// Interpolation helpers.  The note helper returns false when the cell is
 	// not defined, not displayable, or has no note; the automation helpers
 	// return false when the cell is undefined or not displayable.
-	bool note_interpolation_value (int row_idx, const Gtk::TreeViewColumn* col,
-	                               int mti, int cgi,
+	bool note_interpolation_value (RowIdx row_idx, const Gtk::TreeViewColumn* col,
+	                               MtiIdx mti, CgiIdx cgi,
 	                               TrackerColumn::NoteType note_type,
-	                               int& mri, NotePtr& on_note, NotePtr& off_note,
+	                               MriIdx& mri, NotePtr& on_note, NotePtr& off_note,
 	                               double& value);
-	void set_interpolated_note_value (int row_idx, int mti, int mri, int cgi,
+	void set_interpolated_note_value (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi,
 	                                  TrackerColumn::NoteType note_type,
 	                                  NotePtr on_note, NotePtr off_note, int value);
-	bool automation_interpolation_value (int row_idx, const Gtk::TreeViewColumn* col,
-	                                     int mti, int cgi, const IDParameter& id_param,
-	                                     int& mri, bool& has_event, double& value);
-	bool automation_interpolation_delay (int row_idx, const Gtk::TreeViewColumn* col,
-	                                     int mti, int cgi, const IDParameter& id_param,
-	                                     int& mri, int& delay);
+	bool automation_interpolation_value (RowIdx row_idx, const Gtk::TreeViewColumn* col,
+	                                     MtiIdx mti, CgiIdx cgi, const IDParameter& id_param,
+	                                     MriIdx& mri, bool& has_event, double& value);
+	bool automation_interpolation_delay (RowIdx row_idx, const Gtk::TreeViewColumn* col,
+	                                     MtiIdx mti, CgiIdx cgi, const IDParameter& id_param,
+	                                     MriIdx& mri, int& delay);
 
 	// Return parameter at mti and automation cgi. Return the empty parameter if
 	// undefined.
-	IDParameter get_id_param (int mti, int cgi) const;
+	IDParameter get_id_param (MtiIdx mti, CgiIdx cgi) const;
 
 	// Return cgi associated to id_param at mti. If undefined for param return -1.
-	int to_cgi (int mti, const PBD::ID& id, const Evoral::Parameter& param) const;
-	int to_cgi (int mti, const IDParameter& id_param) const;
+	CgiIdx to_cgi (MtiIdx mti, const PBD::ID& id, const Evoral::Parameter& param) const;
+	CgiIdx to_cgi (MtiIdx mti, const IDParameter& id_param) const;
 
 	void automation_edited (const std::string& path, const std::string& text);
 
 	// Return the sequence in chronological order of BBTs of each value at the
 	// given location.
-	std::vector<Temporal::BBT_Time> get_automation_bbt_seq(int rowi, int mti, int mri, const IDParameter& id_param) const;
+	std::vector<Temporal::BBT_Time> get_automation_bbt_seq(RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const;
 
 	// Return a pair with some automation value at the given location and
 	// whether it is defined or not.  If multiple automation values exist at
 	// this location, then return one of them, not necessarily the ealiest
 	// one.
-	std::pair<double, bool> get_automation_value (int row_idx, int mti, int mri, int cgi) const;
+	std::pair<double, bool> get_automation_value (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
 
 	// Check if the given location has at aleast one automation value.
-	bool has_automation_value (int row_idx, int mti, int mri, int cgi) const;
+	bool has_automation_value (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
 
 	// Return a sequence in chronological order of automation values at the
 	// given location.
-	std::vector<double> get_automation_value_seq (int rowi, int mti, int mri, const IDParameter& id_param) const;
+	std::vector<double> get_automation_value_seq (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const;
 
 	// Return the interpolation value (or default) of an automation at the given
 	// location.
-	double get_automation_interpolation_value (int row_idx, int mti, int mri, int cgi) const;
-	double get_automation_interpolation_value (int row_idx, int mti, int mri, const IDParameter& id_param) const;
+	double get_automation_interpolation_value (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
+	double get_automation_interpolation_value (RowIdx row_idx, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const;
 
 	// Set the automation value at the given location.
-	void set_automation_value (int row_idx, int mti, int mri, int cgi, double val);
+	void set_automation_value (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, double val);
 
 	// Delete the automation value at a diven location.  TODO: what if there
 	// are multiple values?
-	void delete_automation_value (int row_idx, int mti, int mri, int automation_cgi);
+	void delete_automation_value (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx automation_cgi);
 
 	// Get a sequence in chronological order of automation delays in tick at the
 	// given location.
-	std::vector<int> get_automation_delay_seq (int rowi, int mti, int mri, const IDParameter& id_param) const;
+	std::vector<int> get_automation_delay_seq (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const;
 
 	// Like set_automation_value but provide a text representating the
 	// value instead of value itself.  If empty then it deletes the
 	// value instead.
-	void set_automation_value_text (int row_idx, int mti, int mri, int cgi, const std::string& text);
+	void set_automation_value_text (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const std::string& text);
 
 	void automation_delay_edited (const std::string& path, const std::string& text);
-	std::pair<int, bool> get_automation_delay (int row_idx, int mti, int mri, int cgi) const; // return (0, false) if undefined
-	bool has_automation_delay (int row_idx, int mti, int mri, int cgi) const; // Whether automation is defined (regardless of whether it is null)
-	void set_automation_delay (int row_idx, int mti, int mri, int cgi, int delay);
-	void delete_automation_delay (int row_idx, int mti, int mri, int cgi);
-	void set_automation_delay_text (int row_idx, int mti, int mri, int cgi, const std::string& text);
+	std::pair<int, bool> get_automation_delay (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const; // return (0, false) if undefined
+	bool has_automation_delay (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const; // Whether automation is defined (regardless of whether it is null)
+	void set_automation_delay (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, int delay);
+	void delete_automation_delay (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi);
+	void set_automation_delay_text (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi, const std::string& text);
 
 	// Return lower and upper bounds of the given parameter
-	double lower (int row_idx, int mti, const IDParameter& id_param) const;
-	double upper (int row_idx, int mti, const IDParameter& id_param) const;
+	double lower (RowIdx row_idx, MtiIdx mti, const IDParameter& id_param) const;
+	double upper (RowIdx row_idx, MtiIdx mti, const IDParameter& id_param) const;
 
 private:
 	// Apply command at mti and mri, if not nullptr.
-	void apply_command (int mti, int mri, ARDOUR::MidiModel::NoteDiffCommand* cmd);
+	void apply_command (MtiIdx mti, MriIdx mri, ARDOUR::MidiModel::NoteDiffCommand* cmd);
 
 	void follow_playhead (Temporal::timepos_t);
 
@@ -951,13 +951,13 @@ private:
 	 * Skip processing a note cell if it is filled with *** and the feature to
 	 * overwrite *** is disabled.
 	 */
-	bool skip_note_stars (int row_idx, int mti, int mri, int cgi) const;
+	bool skip_note_stars (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
 
 	/**
 	 * Skip processing an automation cell if it is filled with *** and the
 	 * feature to overwrite *** is disabled.
 	 */
-	bool skip_automation_stars (int row_idx, int mti, int mri, int cgi) const;
+	bool skip_automation_stars (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
 
 	// Map column index to automation cgi and vice versa
 	typedef boost::bimaps::bimap<int, int> IndexBimap;

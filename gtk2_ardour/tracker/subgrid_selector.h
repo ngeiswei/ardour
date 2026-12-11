@@ -23,6 +23,7 @@
 #include <string>
 
 #include "column_content_type.h"
+#include "tracker_indices.h"
 
 namespace Tracker {
 
@@ -74,8 +75,8 @@ public:
 	SubgridSelector (TrackerEditor& te);
 
 	// Set/unset the selection location
-	void set_source (int row_idx, int col_idx);
-	void set_destination (int row_idx, int col_idx);
+	void set_source (RowIdx row_idx, ColIdx col_idx);
+	void set_destination (RowIdx row_idx, ColIdx col_idx);
 	void unset ();
 
 	// Check if there is a selection
@@ -104,7 +105,7 @@ public:
 private:
 	// Return the leftmost column index >= col_idx that is both editable
 	// and visible, or the grid's column count when none qualifies.
-	int next_data_col (int col_idx) const;
+	int next_data_col (ColIdx col_idx) const;
 
 public:
 	TrackerEditor& tracker_editor;
@@ -122,23 +123,23 @@ public:
 	// top_row_idx <= bottom_row_idx
 	//
 	// Negative means undefined.
-	int top_row_idx;
-	int bottom_row_idx;
+	RowIdx top_row_idx;
+	RowIdx bottom_row_idx;
 
 	// Left and right col index included,
 	//
 	// left_col_idx <= right_col_idx
 	//
 	// Negative means undefined.
-	int left_col_idx;
-	int right_col_idx;
+	ColIdx left_col_idx;
+	ColIdx right_col_idx;
 
 	// Like above but for previous selection (used for calculating
 	// selection difference for removing selection)
-	int prev_top_row_idx;
-	int prev_bottom_row_idx;
-	int prev_left_col_idx;
-	int prev_right_col_idx;
+	RowIdx prev_top_row_idx;
+	RowIdx prev_bottom_row_idx;
+	ColIdx prev_left_col_idx;
+	ColIdx prev_right_col_idx;
 
 	// Hold the copied data
 	Register reg;

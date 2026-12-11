@@ -29,6 +29,7 @@
 #include <boost/lexical_cast.hpp>
 
 #include "pbd/id.h"
+#include "tracker_indices.h"
 #include "ardour/midi_track.h"
 #include "ardour/audio_track.h"
 #include "ardour/midi_region.h"
@@ -39,76 +40,6 @@
 #include "temporal/bbt_time.h"
 
 namespace Tracker {
-
-/**
- * Strongly typed coordinate index for the tracker model.
- *
- * The tracker addresses its data with a handful of distinct indices: row
- * (RowIdx), track (MtiIdx), midi region (MriIdx), column group (CgiIdx)
- * and physical tree column (ColIdx).  They are all ints under the hood,
- * and passing the wrong one for another (mti where mri is expected) is a
- * classic silent bug of this code base.  Deriving each from a distinct
- * tag type makes such mix-ups a compile error:
- *
- *  - Construction from an int and conversion back to int are implicit,
- *    so plain arithmetic, comparisons with literals (including the
- *    INVALID_* sentinels) and interop with Ardour's int-based APIs keep
- *    working unchanged.
- *  - Construction from and assignment from a *different* TrackerIdx kind
- *    is deleted, so a RowIdx can never become an MtiIdx except through
- *    an explicit int round trip.
- *
- * Only one kind of index ever flows into the other through legal means:
- * a physical tree column can be mapped to a (mti, cgi) pair, but those
- * go through dedicated conversion functions anyway.
- */
-template<typename Tag>
-class TrackerIdx
-{
-public:
-	constexpr TrackerIdx (int v = -1) : _v (v) {}
-
-	template<typename OtherTag>
-	TrackerIdx (const TrackerIdx<OtherTag>&) = delete;
-
-	template<typename OtherTag>
-	TrackerIdx& operator= (const TrackerIdx<OtherTag>&) = delete;
-
-	constexpr operator int () const { return _v; }
-
-	TrackerIdx& operator++ () { ++_v; return *this; }
-	TrackerIdx operator++ (int) { TrackerIdx t (*this); ++_v; return t; }
-	TrackerIdx& operator-- () { --_v; return *this; }
-	TrackerIdx operator-- (int) { TrackerIdx t (*this); --_v; return t; }
-	TrackerIdx& operator+= (int o) { _v += o; return *this; }
-	TrackerIdx& operator-= (int o) { _v -= o; return *this; }
-
-private:
-	int _v;
-};
-
-struct RowIdxTag {};
-struct MtiIdxTag {};
-struct MriIdxTag {};
-struct CgiIdxTag {};
-struct ColIdxTag {};
-
-// Row of the global row space (or of a pattern, depending on the function
-// documented to take it).
-typedef TrackerIdx<RowIdxTag> RowIdx;
-// Index of a track (as in mti: midi track index).
-typedef TrackerIdx<MtiIdxTag> MtiIdx;
-// Index of a midi region within a track (as in mri).
-typedef TrackerIdx<MriIdxTag> MriIdx;
-// Index of a column group, i.e. of a note column or an automation column
-// within a track (as in cgi).
-typedef TrackerIdx<CgiIdxTag> CgiIdx;
-// Index of a physical column of the grid's tree view.
-typedef TrackerIdx<ColIdxTag> ColIdx;
-
-// Typed counterpart of BasePattern::INVALID_ROW, convenient in expressions
-// mixing an index with the invalid value (ternaries, defaults...).
-inline constexpr RowIdx invalid_row (-1);
 
 typedef std::shared_ptr<ARDOUR::Track> TrackPtr;
 typedef std::shared_ptr<ARDOUR::MidiTrack> MidiTrackPtr;

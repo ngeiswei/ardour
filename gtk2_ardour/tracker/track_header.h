@@ -31,7 +31,7 @@ class TrackerEditor;
 class TrackHeader : public Gtk::Frame
 {
 public:
-	TrackHeader (TrackerEditor& te, TrackPattern* tp, int mti);
+	TrackHeader (TrackerEditor& te, TrackPattern* tp, MtiIdx mti);
 	~TrackHeader ();
 
 	int get_min_width () const;

@@ -40,7 +40,7 @@ using namespace Gtkmm2ext;
 using namespace ARDOUR;
 using namespace Tracker;
 
-TrackToolbar::TrackToolbar (TrackerEditor& te, TrackPattern* tp, int mti)
+TrackToolbar::TrackToolbar (TrackerEditor& te, TrackPattern* tp, MtiIdx mti)
 	: tracker_editor (te)
 	, track (tp->track)
 	, track_pattern (tp)
@@ -236,7 +236,7 @@ TrackToolbar::build_main_automation_menu (Menu_Helpers::MenuList& items)
 }
 
 Gtk::CheckMenuItem*
-TrackToolbar::build_main_automation_menu_item (Menu_Helpers::MenuList& items, const std::string& label, void (Grid::*update) (int), bool active, Gtk::CheckMenuItem*& slot)
+TrackToolbar::build_main_automation_menu_item (Menu_Helpers::MenuList& items, const std::string& label, void (Grid::*update) (MtiIdx), bool active, Gtk::CheckMenuItem*& slot)
 {
 	using namespace Menu_Helpers;
 
@@ -365,7 +365,7 @@ TrackToolbar::processor_menu_item_toggled (IDParameter id_param)
 		return;
 	}
 
-	const int column = grid.add_processor_automation_column (
+	const ColIdx column = grid.add_processor_automation_column (
 		track_index, processor, id_param.second);
 	if (column == 0) {
 		return;
@@ -456,7 +456,7 @@ TrackToolbar::show_existing_main_automations ()
 }
 
 void
-TrackToolbar::show_existing_main_automation (Gtk::CheckMenuItem* item, const IDParameter& id_param, void (Grid::*update) (int))
+TrackToolbar::show_existing_main_automation (Gtk::CheckMenuItem* item, const IDParameter& id_param, void (Grid::*update) (MtiIdx))
 {
 	item->set_active (!track_pattern->is_empty (id_param));
 	(grid.*update) (track_index);
@@ -497,7 +497,7 @@ TrackToolbar::set_all_processor_automation_visibility (bool visible, bool only_e
 			continue;
 		}
 
-		int column = 0;
+		ColIdx column = 0;
 		Grid::IndexParamBimap::right_const_iterator it =
 			grid.col2params[track_index].right.find (id_param);
 		if (it != grid.col2params[track_index].right.end ()) {

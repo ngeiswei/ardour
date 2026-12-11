@@ -26,7 +26,7 @@ using namespace Tracker;
 
 TrackerColumn::TrackerColumn (const Glib::ustring& title,
                               const TreeModelColumn<string>& column,
-                              int mti_, int cgi_,
+                              MtiIdx mti_, CgiIdx cgi_,
                               NoteType nt, AutomationType at)
 	: TreeViewColumn (title, column)
 	, mti (mti_)
@@ -48,20 +48,20 @@ TrackerColumn::is_automation_type () const
 		&& note_type == TrackerColumn::NoteType::SEPARATOR;
 }
 
-NoteColumn::NoteColumn (const TreeModelColumn<string>& column, int mti, int cgi)
+NoteColumn::NoteColumn (const TreeModelColumn<string>& column, MtiIdx mti, CgiIdx cgi)
 	: TrackerColumn (_("Note"), column, mti, cgi, NoteType::NOTE, AutomationType::AUTOMATION_SEPARATOR) {}
 
-ChannelColumn::ChannelColumn (const TreeModelColumn<string>& column, int mti, int cgi)
+ChannelColumn::ChannelColumn (const TreeModelColumn<string>& column, MtiIdx mti, CgiIdx cgi)
 	: TrackerColumn (S_("Channel|Ch"), column, mti, cgi, NoteType::CHANNEL, AutomationType::AUTOMATION_SEPARATOR) {}
 
-VelocityColumn::VelocityColumn (const TreeModelColumn<string>& column, int mti, int cgi)
+VelocityColumn::VelocityColumn (const TreeModelColumn<string>& column, MtiIdx mti, CgiIdx cgi)
 	: TrackerColumn (S_("Velocity|Vel"), column, mti, cgi, NoteType::VELOCITY, AutomationType::AUTOMATION_SEPARATOR) {}
 
-DelayColumn::DelayColumn (const TreeModelColumn<string>& column, int mti, int cgi)
+DelayColumn::DelayColumn (const TreeModelColumn<string>& column, MtiIdx mti, CgiIdx cgi)
 	: TrackerColumn (_("Delay"), column, mti, cgi, NoteType::DELAY, AutomationType::AUTOMATION_SEPARATOR) {}
 
-AutomationColumn::AutomationColumn (const TreeModelColumn<string>& column, int mti, int cgi)
+AutomationColumn::AutomationColumn (const TreeModelColumn<string>& column, MtiIdx mti, CgiIdx cgi)
 	: TrackerColumn ("", column, mti, cgi, NoteType::SEPARATOR, AutomationType::AUTOMATION) {}
 
-AutomationDelayColumn::AutomationDelayColumn (const TreeModelColumn<string>& column, int mti, int cgi)
+AutomationDelayColumn::AutomationDelayColumn (const TreeModelColumn<string>& column, MtiIdx mti, CgiIdx cgi)
 	: TrackerColumn (_("Delay"), column, mti, cgi, NoteType::SEPARATOR, AutomationType::AUTOMATION_DELAY) {}
