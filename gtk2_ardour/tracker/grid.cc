@@ -94,27 +94,7 @@ Grid::Grid (TrackerEditor& te)
 	, capacity_tracks (0)
 	, pattern (te, te.build_regions_per_track (), true /* connect */)
 	, prev_pattern (te, te.build_regions_per_track (), false /* not connect */)
-	, current_path (1)			  // NEXT: why 1?
-	, current_row_idx (BasePattern::INVALID_ROW)
-	, current_col_idx (0)
-	, current_col (0)
-	, current_mti (-1)
-	, previous_tp (0)
-	, current_tp (0)
-	, current_mri (-1)
-	, current_cgi (BasePattern::INVALID_CGI)
-	, current_pos (0)
-	, current_note_type (TrackerColumn::NoteType::NOTE)
-	, current_automation_type (TrackerColumn::AutomationType::AUTOMATION_SEPARATOR)
-	, current_is_note_type (true)
 	, clock_pos (0)
-	, edit_row_idx (BasePattern::INVALID_ROW)
-	, edit_col (BasePattern::INVALID_COL)
-	, edit_mti (-1)
-	, edit_mtp (0)
-	, edit_mri (-1)
-	, edit_cgi (BasePattern::INVALID_CGI)
-	, editing_editable (0)
 	, last_keyval (GDK_VoidSymbol)
 	, redisplay_grid_connect_call_enabled (true)
 	, time_column (nullptr)
@@ -963,7 +943,7 @@ Grid::init_columns ()
 bool
 Grid::ensure_schema ()
 {
-	if (editing_editable) {
+	if (editing.editable) {
 		return false;
 	}
 
@@ -1028,12 +1008,12 @@ Grid::rebuild_schema (size_t nauto_hint)
 
 	// Remember logical cursor position in case TreeViewColumn pointers
 	// become invalid.
-	int saved_row_idx = current_row_idx;
-	TrackerColumn::NoteType saved_note_type = current_note_type;
-	TrackerColumn::AutomationType saved_auto_type = current_automation_type;
-	bool saved_is_note = current_is_note_type;
-	int saved_mti = current_mti;
-	int saved_cgi = current_cgi;
+	int saved_row_idx = cursor.row_idx;
+	TrackerColumn::NoteType saved_note_type = cursor.note_type;
+	TrackerColumn::AutomationType saved_auto_type = cursor.automation_type;
+	bool saved_is_note = cursor.is_note_type;
+	int saved_mti = cursor.mti;
+	int saved_cgi = cursor.cgi;
 
 	// Preserve automation parameter assignments by cgi.  Column indices will
 	// change after rebuild, but cgi (schema position) stays the same.
@@ -1158,23 +1138,23 @@ Grid::rebuild_schema (size_t nauto_hint)
 	columns.reset ();
 	model.clear ();
 
-	// The old model rows are gone, so the cached current_row is now a stale
-	// TreeModel::Row referencing freed storage.  Invalidate current_row_idx so
+	// The old model rows are gone, so the cached cursor.row is now a stale
+	// TreeModel::Row referencing freed storage.  Invalidate cursor.row_idx so
 	// that redisplay_row_background()/unset_underline_current_step_edit_cell()
 	// bail out via their INVALID_ROW guards instead of dereferencing it.
-	// Likewise, current_col points into the old TreeViewColumn set which is
+	// Likewise, cursor.column points into the old TreeViewColumn set which is
 	// about to be deleted: clear it so that a cursor with no restorable row
 	// cannot leave a dangling column pointer behind.  The code below restores
 	// the column if the saved logical cursor position is still valid.
-	current_row = Gtk::TreeModel::Row ();
-	current_row_idx = BasePattern::INVALID_ROW;
-	current_col = 0;
-	current_col_idx = BasePattern::INVALID_COL;
-	current_mti = -1;
-	current_cgi = BasePattern::INVALID_CGI;
-	current_note_type = TrackerColumn::NoteType::NOTE;
-	current_automation_type = TrackerColumn::AutomationType::AUTOMATION_SEPARATOR;
-	current_is_note_type = true;
+	cursor.row = Gtk::TreeModel::Row ();
+	cursor.row_idx = BasePattern::INVALID_ROW;
+	cursor.column = 0;
+	cursor.col_idx = BasePattern::INVALID_COL;
+	cursor.mti = -1;
+	cursor.cgi = BasePattern::INVALID_CGI;
+	cursor.note_type = TrackerColumn::NoteType::NOTE;
+	cursor.automation_type = TrackerColumn::AutomationType::AUTOMATION_SEPARATOR;
+	cursor.is_note_type = true;
 
 	// Create fresh model columns with the new capacities.
 	columns.reset (new GridModelColumns ());
@@ -1323,19 +1303,19 @@ Grid::rebuild_schema (size_t nauto_hint)
 			// dereference an empty model.  Instead, only repoint the column
 			// pointer and its metadata; the row/cursor itself is restored
 			// later by redisplay_current_row() once rows are repopulated.
-			current_col = col;
-			current_col_idx = to_col_index (col);
-			current_mti = saved_mti;
-			current_cgi = saved_cgi;
-			current_note_type = saved_note_type;
-			current_automation_type = saved_auto_type;
-			current_is_note_type = saved_is_note;
+			cursor.column = col;
+			cursor.col_idx = to_col_index (col);
+			cursor.mti = saved_mti;
+			cursor.cgi = saved_cgi;
+			cursor.note_type = saved_note_type;
+			cursor.automation_type = saved_auto_type;
+			cursor.is_note_type = saved_is_note;
 			if (saved_mti >= 0 && saved_mti < (int)pattern.tps.size ()) {
-				current_tp = pattern.tps[saved_mti].get ();
+				cursor.current_tp = pattern.tps[saved_mti].get ();
 			}
 		} else {
-			current_col = 0;
-			current_col_idx = BasePattern::INVALID_COL;
+			cursor.column = 0;
+			cursor.col_idx = BasePattern::INVALID_COL;
 		}
 	}
 
@@ -1371,7 +1351,7 @@ Grid::first_defined_col ()
 	std::vector<TreeViewColumn*> cols = (std::vector<TreeViewColumn*>)get_columns ();
 
 	for (int i = 0; i < (int)cols.size (); i++) {
-		if (cols[i]->get_visible () && is_editable (cols[i]) && is_cell_defined (current_path, cols[i])) {
+		if (cols[i]->get_visible () && is_editable (cols[i]) && is_cell_defined (cursor.path, cols[i])) {
 			return cols[i];
 		}
 	}
@@ -1499,7 +1479,7 @@ Grid::set_rows_per_beat (uint16_t rpb, bool rfs) {
 void
 Grid::redisplay_grid ()
 {
-	if (editing_editable) {
+	if (editing.editable) {
 		return;
 	}
 
@@ -1612,14 +1592,14 @@ Grid::redisplay_grid ()
 	}
 
 	// remove_unused_rows() may have just erased the row referenced by
-	// current_row, leaving it dangling while current_row_idx still looks
+	// cursor.row, leaving it dangling while cursor.row_idx still looks
 	// valid.  Invalidate the index and drop the stale row so the guards in
 	// redisplay_row_background(), unset_underline_current_step_edit_cell(),
 	// etc. do not dereference it before set_current_row() installs a fresh
 	// row.
-	if (current_row_idx >= pattern.global_nrows) {
-		current_row_idx = BasePattern::INVALID_ROW;
-		current_row = Gtk::TreeModel::Row ();
+	if (cursor.row_idx >= pattern.global_nrows) {
+		cursor.row_idx = BasePattern::INVALID_ROW;
+		cursor.row = Gtk::TreeModel::Row ();
 	}
 
 	set_models ();
@@ -2063,18 +2043,18 @@ Grid::is_valid_automation_column (MtiIdx mti, CgiIdx cgi) const
 void
 Grid::redisplay_current_row_background ()
 {
-	if (current_row_idx == BasePattern::INVALID_ROW) {
+	if (cursor.row_idx == BasePattern::INVALID_ROW) {
 		return;
 	}
 
 	/* The row being auditioned overrides the current row colour, so the
 	 * feedback survives the cursor moving back onto it.
 	 */
-	const Gdk::Color& color = (current_row_idx == _preview_row_idx) ?
+	const Gdk::Color& color = (cursor.row_idx == _preview_row_idx) ?
 		preview_row_color :
 		(step_edit() ? current_edit_row_color : current_row_color);
 
-	redisplay_row_background_color (current_row, current_row_idx, color);
+	redisplay_row_background_color (cursor.row, cursor.row_idx, color);
 }
 
 void
@@ -2086,7 +2066,7 @@ Grid::redisplay_current_note_cursor (TreeModel::Row& row, MtiIdx mti, CgiIdx cgi
 
 	const Gdk::Color& color = cursor_color;
 
-	switch (current_note_type) {
+	switch (cursor.note_type) {
 	case TrackerColumn::NoteType::NOTE:
 		row[columns->_note_background_color[mti][cgi]] = color;
 		break;
@@ -2185,7 +2165,7 @@ Grid::redisplay_current_automation_cursor (TreeModel::Row& row, MtiIdx mti, CgiI
 
 	const Gdk::Color& color = cursor_color;
 
-	switch (current_automation_type) {
+	switch (cursor.automation_type) {
 	case TrackerColumn::AutomationType::AUTOMATION:
 		row[columns->_automation_background_color[mti][cgi]] = color;
 		break;
@@ -2200,14 +2180,14 @@ Grid::redisplay_current_automation_cursor (TreeModel::Row& row, MtiIdx mti, CgiI
 void
 Grid::redisplay_current_cursor ()
 {
-	if (current_row_idx == BasePattern::INVALID_ROW) {
+	if (cursor.row_idx == BasePattern::INVALID_ROW) {
 		return;
 	}
 
-	if (current_is_note_type) {
-		redisplay_current_note_cursor (current_row, current_mti, current_cgi);
+	if (cursor.is_note_type) {
+		redisplay_current_note_cursor (cursor.row, cursor.mti, cursor.cgi);
 	} else {
-		redisplay_current_automation_cursor (current_row, current_mti, current_cgi);
+		redisplay_current_automation_cursor (cursor.row, cursor.mti, cursor.cgi);
 	}
 }
 
@@ -2351,9 +2331,9 @@ Grid::redisplay_row_mti_automations_background_color (Gtk::TreeModel::Row& row, 
 void
 Grid::redisplay_current_row ()
 {
-	int current_row_idx_from_beats = pattern.row_at_beats (current_beats);
+	int current_row_idx_from_beats = pattern.row_at_beats (cursor.beats);
 	if (is_current_cursor_defined ()) {
-		set_current_cursor (current_row_idx_from_beats, current_col, false, false);
+		set_current_cursor (current_row_idx_from_beats, cursor.column, false, false);
 	} else {
 		set_current_row (current_row_idx_from_beats);
 	}
@@ -2901,9 +2881,9 @@ Grid::remove_unused_rows ()
 void
 Grid::unset_underline_current_step_edit_cell ()
 {
-	// remove_unused_rows() invalidates current_row_idx when it erases the
-	// cached row.  Bail out rather than dereferencing the stale current_row.
-	if (current_row_idx == BasePattern::INVALID_ROW) {
+	// remove_unused_rows() invalidates cursor.row_idx when it erases the
+	// cached row.  Bail out rather than dereferencing the stale cursor.row.
+	if (cursor.row_idx == BasePattern::INVALID_ROW) {
 		return;
 	}
 
@@ -2917,7 +2897,7 @@ Grid::unset_underline_current_step_edit_cell ()
 		return;
 	}
 
-	if (current_is_note_type) {
+	if (cursor.is_note_type) {
 		unset_underline_current_step_edit_note_cell ();
 	} else {
 		unset_underline_current_step_edit_automation_cell ();
@@ -2927,10 +2907,10 @@ Grid::unset_underline_current_step_edit_cell ()
 void
 Grid::unset_underline_current_step_edit_note_cell ()
 {
-	Gtk::TreeModel::Row& row = current_row;
-	MtiIdx mti = current_mti;
-	CgiIdx cgi = current_cgi;
-	switch (current_note_type) {
+	Gtk::TreeModel::Row& row = cursor.row;
+	MtiIdx mti = cursor.mti;
+	CgiIdx cgi = cursor.cgi;
+	switch (cursor.note_type) {
 	case TrackerColumn::NoteType::NOTE:
 		break;
 	case TrackerColumn::NoteType::CHANNEL: {
@@ -2975,10 +2955,10 @@ Grid::unset_underline_current_step_edit_note_cell ()
 void
 Grid::unset_underline_current_step_edit_automation_cell ()
 {
-	Gtk::TreeModel::Row& row = current_row;
-	MtiIdx mti = current_mti;
-	CgiIdx cgi = current_cgi;
-	switch (current_automation_type) {
+	Gtk::TreeModel::Row& row = cursor.row;
+	MtiIdx mti = cursor.mti;
+	CgiIdx cgi = cursor.cgi;
+	switch (cursor.automation_type) {
 	case TrackerColumn::AutomationType::AUTOMATION: {
 		std::string val_str = row[columns->automation[mti][cgi]];
 		if (is_blank (val_str)) {
@@ -3007,14 +2987,14 @@ void
 Grid::set_underline_current_step_edit_cell ()
 {
 	// Only cells that exist can carry the step-edit underline.  In particular
-	// current_row/current_col can point to an undefined cell after
+	// cursor.row/cursor.column can point to an undefined cell after
 	// follow_playhead() has moved the cursor over an inter-region gap.
 	if (!is_current_cursor_defined ()) {
 		return;
 	}
 
 	if (step_edit()) {
-		if (current_is_note_type) {
+		if (cursor.is_note_type) {
 			set_underline_current_step_edit_note_cell ();
 		} else {
 			set_underline_current_step_edit_automation_cell ();
@@ -3025,11 +3005,11 @@ Grid::set_underline_current_step_edit_cell ()
 void
 Grid::set_underline_current_step_edit_note_cell ()
 {
-	Gtk::TreeModel::Row& row = current_row;
-	RowIdx row_idx = current_row_idx;
-	MtiIdx mti = current_mti;
-	CgiIdx cgi = current_cgi;
-	switch (current_note_type) {
+	Gtk::TreeModel::Row& row = cursor.row;
+	RowIdx row_idx = cursor.row_idx;
+	MtiIdx mti = cursor.mti;
+	CgiIdx cgi = cursor.cgi;
+	switch (cursor.note_type) {
 	case TrackerColumn::NoteType::NOTE:
 		break;
 	case TrackerColumn::NoteType::CHANNEL: {
@@ -3077,22 +3057,22 @@ Grid::set_underline_current_step_edit_note_cell ()
 void
 Grid::set_underline_current_step_edit_automation_cell ()
 {
-	Gtk::TreeModel::Row& row = current_row;
-	RowIdx row_idx = current_row_idx;
-	MtiIdx mti = current_mti;
-	MriIdx mri = current_mri;
-	CgiIdx cgi = current_cgi;
-	switch (current_automation_type) {
+	Gtk::TreeModel::Row& row = cursor.row;
+	RowIdx row_idx = cursor.row_idx;
+	MtiIdx mti = cursor.mti;
+	MriIdx mri = cursor.mri;
+	CgiIdx cgi = cursor.cgi;
+	switch (cursor.automation_type) {
 	case TrackerColumn::AutomationType::AUTOMATION: {
 		std::string val_str = row[columns->automation[mti][cgi]];
 		if (is_blank (val_str)) {
 			break;
 		}
 		IDParameter id_param = get_id_param (mti, cgi);
-		double l = lower (current_row_idx, mti, id_param);
-		double u = upper (current_row_idx, mti, id_param);
+		double l = lower (cursor.row_idx, mti, id_param);
+		double u = upper (cursor.row_idx, mti, id_param);
 		double mlu = std::max (std::abs (l), std::abs (u));
-		int min_pos = is_int_param (current_mti, current_mri, id_param) ? 0 : MainToolbar::min_position;
+		int min_pos = is_int_param (cursor.mti, cursor.mri, id_param) ? 0 : MainToolbar::min_position;
 		int max_pos = std::floor (std::log10 (mlu));
 		set_current_pos (min_pos, max_pos);
 		std::pair<std::string, Pango::AttrList> ul = underlined_value (val_str);
@@ -3608,9 +3588,9 @@ Grid::underlined_value (float val) const
 std::pair<std::string, Pango::AttrList>
 Grid::underlined_value (const std::string& val_str) const
 {
-	std::string padded_val_str = TrackerUtils::pad (val_str, current_pos);
+	std::string padded_val_str = TrackerUtils::pad (val_str, cursor.pos);
 	size_t point_pos = TrackerUtils::point_position (padded_val_str);
-	int ul_idx = point_pos - current_pos - (current_pos < 0 ? 0 : 1);
+	int ul_idx = point_pos - cursor.pos - (cursor.pos < 0 ? 0 : 1);
 	return make_pair (padded_val_str, char_underline (ul_idx));
 }
 
@@ -3644,7 +3624,7 @@ Grid::color_changed ()
 void
 Grid::scroll_to_current_row ()
 {
-	if (!model || current_path.empty () || current_row_idx == BasePattern::INVALID_ROW) {
+	if (!model || cursor.path.empty () || cursor.row_idx == BasePattern::INVALID_ROW) {
 		return;
 	}
 
@@ -3652,16 +3632,16 @@ Grid::scroll_to_current_row ()
 		// Center the current row.  GTK clamps the destination, so the first
 		// and last rows stay at the top/bottom, and nothing scrolls when the
 		// whole grid fits in the viewport.
-		scroll_to_row (current_path, 0.5);
+		scroll_to_row (cursor.path, 0.5);
 	} else {
-		scroll_to_row (current_path);
+		scroll_to_row (cursor.path);
 	}
 }
 
 void
 Grid::scroll_to_current_col ()
 {
-	if (!current_col) {
+	if (!cursor.column) {
 		return;
 	}
 
@@ -3673,7 +3653,7 @@ Grid::scroll_to_current_col ()
 	// The cell's x/width are in content coordinates; the adjustment value is
 	// the content x currently at the left edge of the viewport.
 	Gdk::Rectangle cell_rect;
-	get_cell_area (current_path, *current_col, cell_rect);
+	get_cell_area (cursor.path, *cursor.column, cell_rect);
 
 	const double value = hadj->get_value ();
 	const double page_size = hadj->get_page_size ();
@@ -3897,71 +3877,71 @@ Grid::has_note (const TreeModel::Path& path, MtiIdx mti, CgiIdx cgi) const
 void
 Grid::editing_note_started (CellEditable* ed, const std::string& path, MtiIdx mti, CgiIdx cgi)
 {
-	edit_col = note_colnum (mti, cgi);
+	editing.col = note_colnum (mti, cgi);
 	editing_started (ed, path, mti, cgi);
 }
 
 void
 Grid::editing_note_channel_started (CellEditable* ed, const std::string& path, MtiIdx mti, CgiIdx cgi)
 {
-	edit_col = note_channel_colnum (mti, cgi);
+	editing.col = note_channel_colnum (mti, cgi);
 	editing_started (ed, path, mti, cgi);
 }
 
 void
 Grid::editing_note_velocity_started (CellEditable* ed, const std::string& path, MtiIdx mti, CgiIdx cgi)
 {
-	edit_col = note_velocity_colnum (mti, cgi);
+	editing.col = note_velocity_colnum (mti, cgi);
 	editing_started (ed, path, mti, cgi);
 }
 
 void
 Grid::editing_note_delay_started (CellEditable* ed, const std::string& path, MtiIdx mti, CgiIdx cgi)
 {
-	edit_col = note_delay_colnum (mti, cgi);
+	editing.col = note_delay_colnum (mti, cgi);
 	editing_started (ed, path, mti, cgi);
 }
 
 void
 Grid::editing_automation_started (CellEditable* ed, const std::string& path, MtiIdx mti, CgiIdx cgi)
 {
-	edit_col = automation_colnum (mti, cgi);
+	editing.col = automation_colnum (mti, cgi);
 	editing_started (ed, path, mti, cgi);
 }
 
 void
 Grid::editing_automation_delay_started (CellEditable* ed, const std::string& path, MtiIdx mti, CgiIdx cgi)
 {
-	edit_col = automation_delay_colnum (mti, cgi);
+	editing.col = automation_delay_colnum (mti, cgi);
 	editing_started (ed, path, mti, cgi);
 }
 
 void
 Grid::editing_started (CellEditable* ed, const std::string& path, MtiIdx mti, CgiIdx cgi)
 {
-	edit_path = TreePath (path);
-	edit_row_idx = to_row_index (edit_path);
-	edit_mti = mti;
-	edit_mtp = pattern.tps[edit_mti].get ();
-	edit_mri = pattern.to_mri (edit_row_idx, edit_mti);
-	edit_cgi = cgi;
-	editing_editable = ed;
+	editing.path = TreePath (path);
+	editing.row_idx = to_row_index (editing.path);
+	editing.mti = mti;
+	editing.mtp = pattern.tps[editing.mti].get ();
+	editing.mri = pattern.to_mri (editing.row_idx, editing.mti);
+	editing.cgi = cgi;
+	editing.editable = ed;
 
 	// For now set the current cursor to the edit cursor
-	current_mti = mti;
+	cursor.mti = mti;
 }
 
 void
 Grid::clear_editables ()
 {
-	edit_path.clear ();
-	edit_row_idx = BasePattern::INVALID_ROW;
-	edit_col = BasePattern::INVALID_COL;
-	edit_mti = -1;
-	edit_mtp = 0;
-	edit_mri = -1;
-	edit_cgi = BasePattern::INVALID_CGI;
-	editing_editable = 0;
+	editing.path.clear ();
+	editing.row_idx = BasePattern::INVALID_ROW;
+	editing.col = BasePattern::INVALID_COL;
+	editing.mti = -1;
+	editing.mtp = 0;
+	editing.mri = -1;
+	editing.cgi = BasePattern::INVALID_CGI;
+	editing.editable = 0;
 
 	redisplay_grid_direct_call ();
 }
@@ -3981,7 +3961,7 @@ Grid::parse_pitch (const std::string& text) const
 void
 Grid::note_edited (const std::string& path, const std::string& text)
 {
-	set_note_text (edit_row_idx, edit_mti, edit_mri, edit_cgi, text);
+	set_note_text (editing.row_idx, editing.mti, editing.mri, editing.cgi, text);
 	clear_editables ();
 }
 
@@ -4256,7 +4236,7 @@ Grid::delete_note (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi)
 void
 Grid::note_channel_edited (const std::string& path, const std::string& text)
 {
-	set_note_channel_text (edit_row_idx, edit_mti, edit_mri, edit_cgi, text);
+	set_note_channel_text (editing.row_idx, editing.mti, editing.mri, editing.cgi, text);
 	clear_editables ();
 }
 
@@ -4300,7 +4280,7 @@ Grid::set_note_channel (MtiIdx mti, MriIdx mri, NotePtr note, int ch)
 void
 Grid::note_velocity_edited (const std::string& path, const std::string& text)
 {
-	set_note_velocity_text (edit_row_idx, edit_mti, edit_mri, edit_cgi, text);
+	set_note_velocity_text (editing.row_idx, editing.mti, editing.mri, editing.cgi, text);
 	clear_editables ();
 }
 
@@ -4348,7 +4328,7 @@ Grid::set_note_velocity (MtiIdx mti, MriIdx mri, NotePtr note, int vel)
 void
 Grid::note_delay_edited (const std::string& path, const std::string& text)
 {
-	set_note_delay_text (edit_row_idx, edit_mti, edit_mri, edit_cgi, text);
+	set_note_delay_text (editing.row_idx, editing.mti, editing.mri, editing.cgi, text);
 	clear_editables ();
 }
 
@@ -4641,7 +4621,7 @@ Grid::hide_preview_row ()
 	 */
 	redisplay_row_background (row, row_idx);
 
-	if (row_idx == current_row_idx) {
+	if (row_idx == cursor.row_idx) {
 		redisplay_current_row_background ();
 		redisplay_current_cursor ();
 	}
@@ -4668,7 +4648,7 @@ Grid::preview_row ()
 		return;
 	}
 
-	int const row_idx = current_row_idx;
+	int const row_idx = cursor.row_idx;
 
 	// The time span of the row, and where each note falls inside it, are
 	// derived from the tempo map, so tempo changes are honoured.
@@ -4891,18 +4871,18 @@ bool
 Grid::is_current_col_defined () const
 {
 	// Besides being non-null, the column must still be the one currently
-	// registered at current_col_idx.  This catches a stale pointer left over
+	// registered at cursor.col_idx.  This catches a stale pointer left over
 	// from a schema rebuild even if some future code path forgets to
 	// invalidate it.
-	return current_col != 0 &&
-		current_col_idx != BasePattern::INVALID_COL &&
-		to_col (current_col_idx) == current_col;
+	return cursor.column != 0 &&
+		cursor.col_idx != BasePattern::INVALID_COL &&
+		to_col (cursor.col_idx) == cursor.column;
 }
 
 bool
 Grid::is_current_cursor_defined ()
 {
-	return is_current_col_defined () && is_cell_defined (current_path, current_col);
+	return is_current_col_defined () && is_cell_defined (cursor.path, cursor.column);
 }
 
 void
@@ -4920,7 +4900,7 @@ Grid::set_current_row (const Gtk::TreeModel::Path& path, bool set_playhead)
 	// a previous, larger pattern after the rows-per-beat was reduced) yields
 	// an empty path.  A path pointing past the last row can also come from
 	// row_at_beats() when the cursor is exactly on the end of the pattern.
-	// Never store such a path: current_path must always address an existing
+	// Never store such a path: cursor.path must always address an existing
 	// row, otherwise the next vertical move dereferences a null GtkTreePath
 	// (--path[0] in vertical_move()).
 	if (!model || path.empty ()) {
@@ -4934,17 +4914,17 @@ Grid::set_current_row (const Gtk::TreeModel::Path& path, bool set_playhead)
 	}
 
 	// Reset background color over the previous row
-	redisplay_row_background (current_row, current_row_idx);
+	redisplay_row_background (cursor.row, cursor.row_idx);
 
 	// Unset underline over previous cursor
 	unset_underline_current_step_edit_cell ();
 
 	// Update current row
-	current_path = path;
-	current_row_idx = path_row_idx;
+	cursor.path = path;
+	cursor.row_idx = path_row_idx;
 
-	current_beats = pattern.beats_at_row (current_row_idx);
-	current_row = to_row (current_row_idx);
+	cursor.beats = pattern.beats_at_row (cursor.row_idx);
+	cursor.row = to_row (cursor.row_idx);
 
 	// Display current row background color
 	redisplay_current_row_background ();
@@ -4954,8 +4934,8 @@ Grid::set_current_row (const Gtk::TreeModel::Path& path, bool set_playhead)
 
 	// Update playhead accordingly
 	if (set_playhead && tracker_editor.main_toolbar.playhead ()) {
-		clock_pos = Temporal::timepos_t (pattern.sample_at_row (current_row_idx));
-		skip_follow_playhead.push (current_row_idx);
+		clock_pos = Temporal::timepos_t (pattern.sample_at_row (cursor.row_idx));
+		skip_follow_playhead.push (cursor.row_idx);
 		tracker_editor.session->request_locate (clock_pos.samples ());
 	}
 
@@ -4969,23 +4949,23 @@ Grid::set_current_col (TreeViewColumn* col)
 {
 	// Remember the current mtp to update the current track and the
 	// step editor
-	previous_tp = current_tp;
+	cursor.previous_tp = cursor.current_tp;
 
 	// Update current col
-	current_col = col;
-	current_col_idx = to_col_index (col);
+	cursor.column = col;
+	cursor.col_idx = to_col_index (col);
 
 	// Update current mti, mtp, cgi and types
-	current_mti = to_mti (col);
-	current_tp = pattern.tps[current_mti].get ();
-	current_mri = pattern.to_mri (current_row_idx, current_mti);
-	current_cgi = to_cgi (col);
-	current_note_type = get_note_type (col);
-	current_automation_type = get_automation_type (col);
-	current_is_note_type = is_note_type (col);
+	cursor.mti = to_mti (col);
+	cursor.current_tp = pattern.tps[cursor.mti].get ();
+	cursor.mri = pattern.to_mri (cursor.row_idx, cursor.mti);
+	cursor.cgi = to_cgi (col);
+	cursor.note_type = get_note_type (col);
+	cursor.automation_type = get_automation_type (col);
+	cursor.is_note_type = is_note_type (col);
 
 	// Update selected track and step editor
-	if (previous_tp != current_tp) {
+	if (cursor.previous_tp != cursor.current_tp) {
 		select_current_track();
 		unset_step_editing_previous_track ();
 		set_step_editing_current_track ();
@@ -5001,14 +4981,14 @@ Grid::set_current_col (TreeViewColumn* col)
 bool
 Grid::is_current_row_defined ()
 {
-	return 0 <= current_row_idx;
+	return 0 <= cursor.row_idx;
 }
 
 void
 Grid::set_current_pos (int min_pos, int max_pos)
 {
 	int position = tracker_editor.main_toolbar.position;
-	current_pos = TrackerUtils::clamp (position, min_pos, max_pos);
+	cursor.pos = TrackerUtils::clamp (position, min_pos, max_pos);
 }
 
 void
@@ -5065,7 +5045,7 @@ Grid::to_cgi (MtiIdx mti, const IDParameter& id_param) const
 void
 Grid::automation_edited (const std::string& path, const std::string& text)
 {
-	set_automation_value_text (edit_row_idx, edit_mti, edit_mri, edit_cgi, text);
+	set_automation_value_text (editing.row_idx, editing.mti, editing.mri, editing.cgi, text);
 	clear_editables ();
 }
 
@@ -5167,7 +5147,7 @@ Grid::get_automation_delay_seq (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDPar
 void
 Grid::automation_delay_edited (const std::string& path, const std::string& text)
 {
-	set_automation_delay_text (edit_row_idx, edit_mti, edit_mri, edit_cgi, text);
+	set_automation_delay_text (editing.row_idx, editing.mti, editing.mri, editing.cgi, text);
 	clear_editables ();
 }
 
@@ -5217,7 +5197,7 @@ Grid::set_automation_delay_text (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx 
 	// Check if within acceptable boundaries (NEXT: maybe clamp instead)
 	int delay = TrackerUtils::string_to_num<int> (text, base ());
 	// TODO: re-enable
-	// if (delay < edit_mtp->delay_ticks_min () || edit_mtp->delay_ticks_max () < delay) {
+	// if (delay < editing.mtp->delay_ticks_min () || editing.mtp->delay_ticks_max () < delay) {
 	// 	return;
 	// }
 
@@ -5286,9 +5266,9 @@ Grid::follow_playhead (Temporal::timepos_t pos)
 	if (skip_follow_playhead.empty()) { // Do not skip
 		if (pattern.position <= pos && pos < pattern.end && pos != clock_pos) {
 			RowIdx row_idx = pattern.row_at_time (pos);
-			if (row_idx != current_row_idx) {
-				if (is_cell_defined (row_idx, current_col)) {
-					set_current_cursor (row_idx, current_col, false, false);
+			if (row_idx != cursor.row_idx) {
+				if (is_cell_defined (row_idx, cursor.column)) {
+					set_current_cursor (row_idx, cursor.column, false, false);
 				} else {
 					set_current_row (row_idx, false);
 				}
@@ -6060,7 +6040,7 @@ Grid::setup_track_separator_column (MtiIdx mti)
 void
 Grid::vertical_move (TreeModel::Path& path, const TreeViewColumn* col, int steps, bool wrap, bool jump)
 {
-	// Defensive: current_path used to be able to become empty after clicking
+	// Defensive: cursor.path used to be able to become empty after clicking
 	// below the last row, and the callers copy it here (see
 	// set_current_row()).
 	if (path.empty ()) {
@@ -6428,11 +6408,11 @@ Grid::is_automation_type (const Gtk::TreeViewColumn* col) const
 void
 Grid::select_current_track ()
 {
-	if (!current_tp) {
+	if (!cursor.current_tp) {
 		return;
 	}
 
-	TimeAxisView* tav = tracker_editor.public_editor.time_axis_view_from_stripable (current_tp->track);
+	TimeAxisView* tav = tracker_editor.public_editor.time_axis_view_from_stripable (cursor.current_tp->track);
 	if (!tav) {
 		// The track may belong to a session that is no longer displayed.
 		return;
@@ -6444,8 +6424,8 @@ void
 Grid::set_step_editing_current_track ()
 {
 	_note_tracker.reset ();
-	if (step_edit() && current_tp && current_tp->is_midi_track_pattern ()) {
-		current_tp->midi_track ()->set_step_editing (true, false);
+	if (step_edit() && cursor.current_tp && cursor.current_tp->is_midi_track_pattern ()) {
+		cursor.current_tp->midi_track ()->set_step_editing (true, false);
 	}
 }
 
@@ -6453,8 +6433,8 @@ void
 Grid::unset_step_editing_current_track ()
 {
 	_note_tracker.reset ();
-	if (current_tp && current_tp->is_midi_track_pattern ()) {
-		current_tp->midi_track ()->set_step_editing (false, false);
+	if (cursor.current_tp && cursor.current_tp->is_midi_track_pattern ()) {
+		cursor.current_tp->midi_track ()->set_step_editing (false, false);
 	}
 }
 
@@ -6462,8 +6442,8 @@ void
 Grid::unset_step_editing_previous_track ()
 {
 	_note_tracker.reset ();
-	if (previous_tp && previous_tp->is_midi_track_pattern ()) {
-		previous_tp->midi_track ()->set_step_editing (false, false);
+	if (cursor.previous_tp && cursor.previous_tp->is_midi_track_pattern ()) {
+		cursor.previous_tp->midi_track ()->set_step_editing (false, false);
 	}
 }
 
@@ -6548,11 +6528,11 @@ Grid::step_editing_check_midi_event ()
 	// audio track (its automation columns are editable cells too), and such a
 	// pattern has no MIDI track at all, so midi_track () returns a null
 	// pointer: dereferencing it used to fault at a small offset address.
-	if (!current_tp || !current_tp->is_midi_track_pattern ()) {
+	if (!cursor.current_tp || !cursor.current_tp->is_midi_track_pattern ()) {
 		return true;
 	}
 
-	ARDOUR::MidiRingBuffer<samplepos_t>& incoming (current_tp->midi_track ()->step_edit_ring_buffer());
+	ARDOUR::MidiRingBuffer<samplepos_t>& incoming (cursor.current_tp->midi_track ()->step_edit_ring_buffer());
 	uint8_t* buf;
 	uint32_t bufsize = 32;       // Only 32???
 
@@ -6588,10 +6568,10 @@ Grid::step_editing_check_midi_event ()
 			uint8_t pitch = buf[1];
 			uint8_t ch = buf[0] & 0xf;
 			uint8_t vel = buf[2];
-			if (current_note_type != TrackerColumn::NoteType::NOTE) {
+			if (cursor.note_type != TrackerColumn::NoteType::NOTE) {
 				_note_tracker.add (pitch, ch, vel);
 			}
-			switch (current_note_type) {
+			switch (cursor.note_type) {
 			case TrackerColumn::NoteType::NOTE:
 				if (tracker_editor.main_toolbar.overwrite_default ()) {
 					step_editing_set_on_note (pitch, ch, vel, false);
@@ -6628,9 +6608,9 @@ Grid::step_editing_key_press (GdkEventKey* ev)
 {
 	bool ret = false;
 
-	switch (current_automation_type) {
+	switch (cursor.automation_type) {
 	case TrackerColumn::AutomationType::AUTOMATION_SEPARATOR:
-		switch (current_note_type) {
+		switch (cursor.note_type) {
 		case TrackerColumn::NoteType::NOTE:
 			ret = step_editing_note_key_press (ev);
 			break;
@@ -6706,7 +6686,7 @@ Grid::step_editing_note_key_press (GdkEventKey* ev)
 
 	// Cell edit
 	case GDK_Return:
-		set_cursor (current_path, *to_col (current_col_idx), true);
+		set_cursor (cursor.path, *to_col (cursor.col_idx), true);
 		ret = true;
 		break;
 
@@ -6730,7 +6710,7 @@ Grid::step_editing_note_key_press (GdkEventKey* ev)
 bool
 Grid::step_editing_set_on_note (uint8_t pitch, bool play)
 {
-	std::pair<uint8_t, uint8_t> ch_vel = set_on_note (current_row_idx, current_mti, current_mri, current_cgi, pitch);
+	std::pair<uint8_t, uint8_t> ch_vel = set_on_note (cursor.row_idx, cursor.mti, cursor.mri, cursor.cgi, pitch);
 	_note_tracker.add (pitch, ch_vel.first, ch_vel.second);
 
 	// In chord mode, move the cursor to the right to form a chord and differ
@@ -6742,7 +6722,7 @@ Grid::step_editing_set_on_note (uint8_t pitch, bool play)
 	}
 
 	if (play) {
-		play_note (current_mti, pitch, ch_vel.first, ch_vel.second);
+		play_note (cursor.mti, pitch, ch_vel.first, ch_vel.second);
 	}
 	return true;
 }
@@ -6750,7 +6730,7 @@ Grid::step_editing_set_on_note (uint8_t pitch, bool play)
 bool
 Grid::step_editing_set_on_note (uint8_t pitch, uint8_t ch, uint8_t vel, bool play)
 {
-	std::pair<uint8_t, uint8_t> ch_vel = set_on_note (current_row_idx, current_mti, current_mri, current_cgi, pitch, ch, vel);
+	std::pair<uint8_t, uint8_t> ch_vel = set_on_note (cursor.row_idx, cursor.mti, cursor.mri, cursor.cgi, pitch, ch, vel);
 	_note_tracker.add (pitch, ch_vel.first, ch_vel.second);
 
 	// In chord mode, move the cursor to the right to form a chord and differ
@@ -6762,14 +6742,14 @@ Grid::step_editing_set_on_note (uint8_t pitch, uint8_t ch, uint8_t vel, bool pla
 	}
 
 	if (play)
-		play_note (current_mti, pitch, ch_vel.first, ch_vel.second);
+		play_note (cursor.mti, pitch, ch_vel.first, ch_vel.second);
 	return true;
 }
 
 bool
 Grid::step_editing_set_off_note ()
 {
-	set_off_note (current_row_idx, current_mti, current_mri, current_cgi);
+	set_off_note (cursor.row_idx, cursor.mti, cursor.mri, cursor.cgi);
 	vertical_move_current_cursor_default_steps (wrap(), jump());
 	return true;
 }
@@ -6777,7 +6757,7 @@ Grid::step_editing_set_off_note ()
 bool
 Grid::step_editing_delete_note ()
 {
-	delete_note (current_row_idx, current_mti, current_mri, current_cgi);
+	delete_note (cursor.row_idx, cursor.mti, cursor.mri, cursor.cgi);
 	vertical_move_current_cursor_default_steps (wrap(), jump());
 	return true;
 }
@@ -6871,7 +6851,7 @@ Grid::step_editing_typed_key_press (GdkEventKey* ev, StepDigitFn set_digit, bool
 
 	// Cell edit
 	case GDK_Return:
-		set_cursor (current_path, *to_col (current_col_idx), true);
+		set_cursor (cursor.path, *to_col (cursor.col_idx), true);
 		return true;
 
 	default:
@@ -6890,11 +6870,11 @@ Grid::step_editing_note_channel_key_press (GdkEventKey* ev)
 bool
 Grid::step_editing_set_note_channel_digit (int digit)
 {
-	NotePtr note = get_on_note (current_row_idx, current_mti, current_cgi);
+	NotePtr note = get_on_note (cursor.row_idx, cursor.mti, cursor.cgi);
 	if (note) {
 		int ch = note->channel ();
-		int new_ch = TrackerUtils::change_digit (ch + (is_hex () ? 0 : 1), digit, current_pos, base (), precision ());
-		set_note_channel (current_mti, current_mri, note, new_ch - (is_hex () ? 0 : 1));
+		int new_ch = TrackerUtils::change_digit (ch + (is_hex () ? 0 : 1), digit, cursor.pos, base (), precision ());
+		set_note_channel (cursor.mti, cursor.mri, note, new_ch - (is_hex () ? 0 : 1));
 	}
 	vertical_move_current_cursor_default_steps (wrap(), jump());
 	return true;
@@ -6903,9 +6883,9 @@ Grid::step_editing_set_note_channel_digit (int digit)
 bool
 Grid::step_editing_set_note_channel (uint8_t ch)
 {
-	NotePtr note = get_on_note (current_row_idx, current_mti, current_cgi);
+	NotePtr note = get_on_note (cursor.row_idx, cursor.mti, cursor.cgi);
 	if (note) {
-		set_note_channel (current_mti, current_mri, note, ch);
+		set_note_channel (cursor.mti, cursor.mri, note, ch);
 	}
 	vertical_move_current_cursor_default_steps (wrap(), jump());
 	return true;
@@ -6920,11 +6900,11 @@ Grid::step_editing_note_velocity_key_press (GdkEventKey* ev)
 bool
 Grid::step_editing_set_note_velocity_digit (int digit)
 {
-	NotePtr note = get_on_note (current_row_idx, current_mti, current_cgi);
+	NotePtr note = get_on_note (cursor.row_idx, cursor.mti, cursor.cgi);
 	if (note) {
 		int vel = note->velocity ();
-		int new_vel = TrackerUtils::change_digit (vel, digit, current_pos, base (), precision ());
-		set_note_velocity (current_mti, current_mri, note, new_vel);
+		int new_vel = TrackerUtils::change_digit (vel, digit, cursor.pos, base (), precision ());
+		set_note_velocity (cursor.mti, cursor.mri, note, new_vel);
 	}
 	vertical_move_current_cursor_default_steps (wrap(), jump());
 	return true;
@@ -6933,9 +6913,9 @@ Grid::step_editing_set_note_velocity_digit (int digit)
 bool
 Grid::step_editing_set_note_velocity (uint8_t vel)
 {
-	NotePtr note = get_on_note (current_row_idx, current_mti, current_cgi);
+	NotePtr note = get_on_note (cursor.row_idx, cursor.mti, cursor.cgi);
 	if (note) {
-		set_note_velocity (current_mti, current_mri, note, vel);
+		set_note_velocity (cursor.mti, cursor.mri, note, vel);
 	}
 	vertical_move_current_cursor_default_steps (wrap(), jump());
 	return true;
@@ -6950,16 +6930,16 @@ Grid::step_editing_note_delay_key_press (GdkEventKey* ev)
 bool
 Grid::step_editing_set_note_delay (int digit)
 {
-	NotePtr on_note = get_on_note (current_row_idx, current_mti, current_cgi);
-	NotePtr off_note = get_off_note (current_row_idx, current_mti, current_cgi);
+	NotePtr on_note = get_on_note (cursor.row_idx, cursor.mti, cursor.cgi);
+	NotePtr off_note = get_off_note (cursor.row_idx, cursor.mti, cursor.cgi);
 	if (on_note || off_note) {
 		// Fetch delay
-		int old_delay = on_note ? get_on_note_delay (on_note, current_row_idx, current_mti, current_mri)
-			: get_off_note_delay (off_note, current_row_idx, current_mti, current_mri);
+		int old_delay = on_note ? get_on_note_delay (on_note, cursor.row_idx, cursor.mti, cursor.mri)
+			: get_off_note_delay (off_note, cursor.row_idx, cursor.mti, cursor.mri);
 
 		// Update delay
-		int new_delay = TrackerUtils::change_digit_or_sign (old_delay, digit, current_pos, base (), precision ());
-		set_note_delay (current_row_idx, current_mti, current_mri, current_cgi, new_delay);
+		int new_delay = TrackerUtils::change_digit_or_sign (old_delay, digit, cursor.pos, base (), precision ());
+		set_note_delay (cursor.row_idx, cursor.mti, cursor.mri, cursor.cgi, new_delay);
 	}
 
 	// Move the cursor
@@ -6970,9 +6950,9 @@ Grid::step_editing_set_note_delay (int digit)
 bool
 Grid::step_editing_delete_note_delay ()
 {
-	NotePtr note = get_note (current_row_idx, current_mti, current_cgi);
+	NotePtr note = get_note (cursor.row_idx, cursor.mti, cursor.cgi);
 	if (note) {
-		set_note_delay (current_row_idx, current_mti, current_mri, current_cgi, 0);
+		set_note_delay (cursor.row_idx, cursor.mti, cursor.mri, cursor.cgi, 0);
 	}
 	vertical_move_current_cursor_default_steps (wrap(), jump());
 	return true;
@@ -6987,21 +6967,21 @@ Grid::step_editing_automation_key_press (GdkEventKey* ev)
 bool
 Grid::step_editing_set_automation_value (int digit)
 {
-	std::pair<double, bool> val_def = get_automation_value (current_row_idx, current_mti, current_mri, current_cgi);
-	double oval = val_def.second ? val_def.first : get_automation_interpolation_value (current_row_idx, current_mti, current_mri, current_cgi);
+	std::pair<double, bool> val_def = get_automation_value (cursor.row_idx, cursor.mti, cursor.mri, cursor.cgi);
+	double oval = val_def.second ? val_def.first : get_automation_interpolation_value (cursor.row_idx, cursor.mti, cursor.mri, cursor.cgi);
 
 	// Set new value
 	// Round in case it is int automation
-	if (is_int_param (current_mti, current_mri, get_id_param (current_mti, current_cgi))) {
+	if (is_int_param (cursor.mti, cursor.mri, get_id_param (cursor.mti, cursor.cgi))) {
 		oval = std::round (oval);
 	}
 
-	double nval = TrackerUtils::change_digit_or_sign (oval, digit, current_pos, base (), precision ());
+	double nval = TrackerUtils::change_digit_or_sign (oval, digit, cursor.pos, base (), precision ());
 
 	// TODO: replace by lock, and have redisplay_grid_connect_call immediately
 	// return when such lock is taken.
 	redisplay_grid_connect_call_enabled = false;
-	set_automation_value (current_row_idx, current_mti, current_mri, current_cgi, nval);
+	set_automation_value (cursor.row_idx, cursor.mti, cursor.mri, cursor.cgi, nval);
 
 	// Move cursor
 	vertical_move_current_cursor_default_steps (wrap(), jump());
@@ -7023,7 +7003,7 @@ Grid::step_editing_delete_automation ()
 	// TODO: replace by lock, and have redisplay_grid_connect_call immediately
 	// return when such lock is taken.
 	redisplay_grid_connect_call_enabled = false;
-	delete_automation_value (current_row_idx, current_mti, current_mri, current_cgi);
+	delete_automation_value (cursor.row_idx, cursor.mti, cursor.mri, cursor.cgi);
 
 	// Move cursor
 	vertical_move_current_cursor_default_steps (wrap(), jump());
@@ -7048,7 +7028,7 @@ Grid::step_editing_automation_delay_key_press (GdkEventKey* ev)
 bool
 Grid::step_editing_set_automation_delay (int digit)
 {
-	std::pair<int, bool> val_def = get_automation_delay (current_row_idx, current_mti, current_mri, current_cgi);
+	std::pair<int, bool> val_def = get_automation_delay (cursor.row_idx, cursor.mti, cursor.mri, cursor.cgi);
 	int old_delay = val_def.first;
 
 	// For some unknown reason, changing the delay does not trigger a
@@ -7058,8 +7038,8 @@ Grid::step_editing_set_automation_delay (int digit)
 
 	// Set new value
 	if (val_def.second) {
-		int new_delay = TrackerUtils::change_digit_or_sign (old_delay, digit, current_pos, base (), precision ());
-		set_automation_delay (current_row_idx, current_mti, current_mri, current_cgi, new_delay);
+		int new_delay = TrackerUtils::change_digit_or_sign (old_delay, digit, cursor.pos, base (), precision ());
+		set_automation_delay (cursor.row_idx, cursor.mti, cursor.mri, cursor.cgi, new_delay);
 	}
 
 	// Move cursor
@@ -7080,7 +7060,7 @@ Grid::step_editing_delete_automation_delay ()
 	// redisplay_grid_connect_call. For that reason we directly call it. But
 	// before that we have to disable connect calls.
 	redisplay_grid_connect_call_enabled = false;
-	delete_automation_delay (current_row_idx, current_mti, current_mri, current_cgi);
+	delete_automation_delay (cursor.row_idx, cursor.mti, cursor.mri, cursor.cgi);
 
 	// Move cursor
 	vertical_move_current_cursor_default_steps (wrap(), jump());
@@ -7096,8 +7076,8 @@ Grid::step_editing_delete_automation_delay ()
 void
 Grid::vertical_move_current_cursor (int steps, bool wrap, bool jump, bool set_playhead)
 {
-	TreeModel::Path path = current_path;
-	TreeViewColumn* col = to_col (current_col_idx);
+	TreeModel::Path path = cursor.path;
+	TreeViewColumn* col = to_col (cursor.col_idx);
 	vertical_move (path, col, steps, wrap, jump);
 	set_current_cursor (path, col, set_playhead);
 }
@@ -7112,7 +7092,7 @@ Grid::vertical_move_current_cursor_default_steps (bool wrap, bool jump, bool set
 void
 Grid::vertical_move_current_row (int steps, bool wrap, bool jump, bool set_playhead)
 {
-	TreeModel::Path path = current_path;
+	TreeModel::Path path = cursor.path;
 	vertical_move (path, 0, steps, wrap, jump);
 	set_current_row (path, set_playhead);
 }
@@ -7120,9 +7100,9 @@ Grid::vertical_move_current_row (int steps, bool wrap, bool jump, bool set_playh
 void
 Grid::horizontal_move_current_cursor (int steps, bool group, bool track)
 {
-	int colnum = current_col_idx;
-	TreeModel::Path path = current_path;
-	horizontal_move (colnum, current_path, steps, group, track);
+	int colnum = cursor.col_idx;
+	TreeModel::Path path = cursor.path;
+	horizontal_move (colnum, cursor.path, steps, group, track);
 	TreeViewColumn* col = to_col (colnum);
 	set_current_cursor (path, col);
 
@@ -7220,8 +7200,8 @@ Grid::move_current_cursor_key_press (GdkEventKey* ev)
 			ret = true;
 			break;
 		}
-		if (is_cell_defined (current_path, current_col))
-			set_current_col (current_col);
+		if (is_cell_defined (cursor.path, cursor.column))
+			set_current_col (cursor.column);
 	}
 
 	return ret;
@@ -7260,7 +7240,7 @@ Grid::non_editing_key_press (GdkEventKey* ev)
 
 	// Cell edit
 	case GDK_Return:
-		set_cursor (current_path, *to_col (current_col_idx), true);
+		set_cursor (cursor.path, *to_col (cursor.col_idx), true);
 		ret = true;
 		break;
 
@@ -7338,7 +7318,7 @@ Grid::non_editing_key_press (GdkEventKey* ev)
 		uint8_t pitch = pitch_key (ev);
 		if (is_current_cursor_defined () && pitch < 128) {
 			if (last_keyval != ev->keyval) { // Avoid key repeat
-				play_note (current_mti, pitch);
+				play_note (cursor.mti, pitch);
 			}
 			ret = true;
 		}
@@ -7361,20 +7341,20 @@ bool
 Grid::step_editing_key_release (GdkEventKey* ev)
 {
 	// Make sure there is a current track
-	if (!current_tp) {
+	if (!cursor.current_tp) {
 		return false;
 	}
 
 	// Make sure it is a midi track
-	if (!current_tp->is_midi_track_pattern ()) {
+	if (!cursor.current_tp->is_midi_track_pattern ()) {
 		return false;
 	}
 
 	// Release a possible on note and move cursor if in chord mode
 	uint8_t pitch = pitch_key (ev);
 	if (pitch < 128) {
-		release_note (current_mti, pitch);
-		if (current_note_type == TrackerColumn::NoteType::NOTE && chord_mode() && _note_tracker.empty()) {
+		release_note (cursor.mti, pitch);
+		if (cursor.note_type == TrackerColumn::NoteType::NOTE && chord_mode() && _note_tracker.empty()) {
 			vertical_move_current_cursor_default_steps (wrap(), jump());
 		}
 
@@ -7388,19 +7368,19 @@ bool
 Grid::non_editing_key_release (GdkEventKey* ev)
 {
 	// Make sure there is a current track
-	if (!current_tp) {
+	if (!cursor.current_tp) {
 		return false;
 	}
 
 	// Make sure it is a midi track
-	if (!current_tp->is_midi_track_pattern ()) {
+	if (!cursor.current_tp->is_midi_track_pattern ()) {
 		return false;
 	}
 
 	// Release a possible on note
 	uint8_t pitch = pitch_key (ev);
 	if (pitch < 128) {
-		release_note (current_mti, pitch);
+		release_note (cursor.mti, pitch);
 		return true;
 	}
 
@@ -7485,8 +7465,8 @@ Grid::mouse_button_event (GdkEventButton* ev)
 			if (is_cell_defined (path, col)) {
 				set_current_cursor (path, col, true);
 			} else {
-				if (is_cell_defined (path, current_col)) {
-					set_current_cursor (path, current_col, true);
+				if (is_cell_defined (path, cursor.column)) {
+					set_current_cursor (path, cursor.column, true);
 				} else {
 					set_current_row (path, true);
 				}
@@ -7520,7 +7500,7 @@ Grid::time_view_button_event (GdkEventButton* ev)
 			int cell_x, cell_y;
 			if (time_view.get_path_at_pos (ev->x, ev->y, path, col, cell_x, cell_y)) {
 				// Move the row only: set_current_row() leaves
-				// current_col/current_col_idx untouched, so the horizontal
+				// cursor.column/cursor.col_idx untouched, so the horizontal
 				// cursor position is preserved.
 				set_current_row (path, true);
 
@@ -7528,8 +7508,8 @@ Grid::time_view_button_event (GdkEventButton* ev)
 				// cursor cell background and its step-edit underline are
 				// drawn by set_current_col().  Repaint them if the cell at
 				// the unchanged column is valid on the new row.
-				if (is_current_col_defined () && is_cell_defined (path, current_col)) {
-					set_current_col (current_col);
+				if (is_current_col_defined () && is_cell_defined (path, cursor.column)) {
+					set_current_col (cursor.column);
 				}
 			}
 		}

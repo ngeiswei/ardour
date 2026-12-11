@@ -37,6 +37,7 @@
 
 #include "../piano_key_bindings.h"
 
+#include "grid_cursor.h"
 #include "grid_model.h"
 #include "main_toolbar.h"
 #include "midi_region_pattern.h"
@@ -324,37 +325,12 @@ public:
 	// Frozen view of the time column, kept vertically in sync with the grid.
 	Gtk::TreeView time_view;
 
-	// Location associated to current cursor
-	Temporal::Beats current_beats;
-	Gtk::TreeModel::Path current_path;
-	RowIdx current_row_idx;
-	Gtk::TreeModel::Row current_row;
-	ColIdx current_col_idx;
-	Gtk::TreeViewColumn* current_col;
-	MtiIdx current_mti; // multi track index
-	TrackPattern* previous_tp;
-	TrackPattern* current_tp;
-	MriIdx current_mri; // midi region index
-	CgiIdx current_cgi; // column group index
-	ColIdx current_pos; // toolbar position, once adjusted
-
-	TrackerColumn::NoteType current_note_type; // NOTE_SEPARATOR means inactive
-	TrackerColumn::AutomationType current_automation_type; // AUTOMATION_SEPARATOR means inactive
-	bool current_is_note_type;
+	// Cursor state (see GridCursor) and inline-edit state (see GridEditing).
+	GridCursor cursor;
+	GridEditing editing;
 
 	// Clock position
-	Temporal::timepos_t                  clock_pos;
-
-	// Position associated to edited note and value (this is *not* related to
-	// step edit).
-	Gtk::TreeModel::Path         edit_path;
-	int                          edit_row_idx;
-	int                          edit_col;
-	int                          edit_mti;
-	TrackPattern*                edit_mtp;
-	int                          edit_mri;
-	int                          edit_cgi;
-	Gtk::CellEditable*           editing_editable;
+	Temporal::timepos_t clock_pos;
 
 	// Keep track of the last keyval to avoid repeating key (except cursor move)
 	guint                        last_keyval;
