@@ -260,6 +260,27 @@ namespace {
 	{
 		set_cell (row, col, std::string (value));
 	}
+
+	inline void
+	set_cell (Gtk::TreeModel::Row& row, const Gtk::TreeModelColumn<Gdk::Color>& col, const Gdk::Color& value)
+	{
+		if (paint_full || row.get_value (col) != value) {
+			row.set_value (col, value);
+		}
+	}
+
+	// Convert a packed RRGGBBAA color (the format used by the UI
+	// configuration) into the Gdk representation used natively by the
+	// model's color columns.
+	inline Gdk::Color
+	gdk_color (Gtkmm2ext::Color c)
+	{
+		Gdk::Color color;
+		color.set_rgb (((c >> 24) & 0xff) * 0x101,
+		               ((c >> 16) & 0xff) * 0x101,
+		               ((c >>  8) & 0xff) * 0x101);
+		return color;
+	}
 }
 
 Grid::GridModelColumns::GridModelColumns ()
@@ -1495,23 +1516,57 @@ Grid::read_keyboard_layout ()
 }
 
 void
-Grid::read_colors ()
+Grid::GridModelColumns::init_colors (Gtk::TreeModel::Row& row,
+                                     const Gdk::Color& background,
+                                     const Gdk::Color& foreground) const
 {
-	auto read_color = [] (Gtkmm2ext::Color& color, std::string& str, const char* name) {
-		color = UIConfiguration::instance ().color (name);
-		str = TrackerUtils::color_to_string (color);
+	row[_background_color] = background;
+	row[_time_background_color] = background;
+
+	for (const auto& col : _left_right_separator_background_color) {
+		row[col] = background;
+	}
+
+	const auto init_2d = [&row] (const std::vector<std::vector<Gtk::TreeModelColumn<Gdk::Color> > >& cols,
+	                              const Gdk::Color& color) {
+		for (const auto& per_mti : cols) {
+			for (const auto& col : per_mti) {
+				row[col] = color;
+			}
+		}
 	};
 
-	read_color (gtk_bases_color, gtk_bases_color_str, "gtk_bases");
-	read_color (beat_background_color, beat_background_color_str, "tracker editor: beat background");
-	read_color (bar_background_color, bar_background_color_str, "tracker editor: bar background");
-	read_color (background_color, background_color_str, "tracker editor: background");
-	read_color (active_foreground_color, active_foreground_color_str, "tracker editor: active foreground");
-	read_color (passive_foreground_color, passive_foreground_color_str, "tracker editor: passive foreground");
-	read_color (cursor_color, cursor_color_str, "tracker editor: cursor");
-	read_color (current_row_color, current_row_color_str, "tracker editor: current row");
-	read_color (current_edit_row_color, current_edit_row_color_str, "tracker editor: current edit row");
-	read_color (selection_color, selection_color_str, "tracker editor: selection");
+	init_2d (_note_background_color, background);
+	init_2d (_note_foreground_color, foreground);
+	init_2d (_channel_background_color, background);
+	init_2d (_channel_foreground_color, foreground);
+	init_2d (_velocity_background_color, background);
+	init_2d (_velocity_foreground_color, foreground);
+	init_2d (_delay_background_color, background);
+	init_2d (_delay_foreground_color, foreground);
+	init_2d (_automation_background_color, background);
+	init_2d (_automation_foreground_color, foreground);
+	init_2d (_automation_delay_background_color, background);
+	init_2d (_automation_delay_foreground_color, foreground);
+}
+
+void
+Grid::read_colors ()
+{
+	auto read_color = [] (Gdk::Color& color, const char* name) {
+		color = gdk_color (UIConfiguration::instance ().color (name));
+	};
+
+	read_color (gtk_bases_color, "gtk_bases");
+	read_color (beat_background_color, "tracker editor: beat background");
+	read_color (bar_background_color, "tracker editor: bar background");
+	read_color (background_color, "tracker editor: background");
+	read_color (active_foreground_color, "tracker editor: active foreground");
+	read_color (passive_foreground_color, "tracker editor: passive foreground");
+	read_color (cursor_color, "tracker editor: cursor");
+	read_color (current_row_color, "tracker editor: current row");
+	read_color (current_edit_row_color, "tracker editor: current edit row");
+	read_color (selection_color, "tracker editor: selection");
 
 	/* The colour the auditioned row is painted with.  Themes shipped with
 	 * Ardour define it as "tracker editor: preview row"; a user-customized
@@ -1520,11 +1575,10 @@ Grid::read_colors ()
 	 * unknown names.
 	 */
 	bool preview_row_color_missing = false;
-	preview_row_color = UIConfiguration::instance ().color ("tracker editor: preview row", &preview_row_color_missing);
+	preview_row_color = gdk_color (UIConfiguration::instance ().color ("tracker editor: preview row", &preview_row_color_missing));
 	if (preview_row_color_missing) {
-		preview_row_color = Gtkmm2ext::rgba_to_color (1.0, 0.65, 0.0, 1.0);
+		preview_row_color = gdk_color (Gtkmm2ext::rgba_to_color (1.0, 0.65, 0.0, 1.0));
 	}
-	preview_row_color_str = TrackerUtils::color_to_string (preview_row_color);
 }
 
 void
@@ -1552,10 +1606,15 @@ Grid::redisplay_global_columns ()
 		Temporal::Beats row_beats = pattern.earliest_tp->beats_at_row (row_idx);
 		bool is_row_beat = row_beats == row_beats.round_up_to_beat ();
 		bool is_row_bar = row_bbt.beats == 1;
-		std::string row_background_color = (is_row_beat ? (is_row_bar ?
-		                                     bar_background_color_str
-		                                     : beat_background_color_str)
-		                                    : background_color_str);
+		Gdk::Color row_background_color = (is_row_beat ? (is_row_bar ?
+		                                     bar_background_color
+		                                     : beat_background_color)
+		                                    : background_color);
+		// Give every color column of the fresh row a sane default, so that
+		// a cell whose color no redisplay pass happens to write still
+		// renders with the row defaults rather than with uninitialized
+		// colors (the color attributes are always applied).
+		columns->init_colors (row, row_background_color, passive_foreground_color);
 		set_cell (row, columns->_background_color, row_background_color);
 
 		set_cell (row, columns->_time_background_color, row_background_color);	}
@@ -1848,7 +1907,7 @@ Grid::redisplay_undefined_note (TreeModel::Row& row, int mti, int cgi)
 	set_cell (row, columns->delay[mti][cgi], "");
 
 	// TODO: replace gtk_bases_color by a custom one
-	const std::string& bases_color = gtk_bases_color_str;
+	const Gdk::Color& bases_color = gtk_bases_color;
 	set_cell (row, columns->_note_background_color[mti][cgi], bases_color);
 	set_cell (row, columns->_channel_background_color[mti][cgi], bases_color);
 	set_cell (row, columns->_velocity_background_color[mti][cgi], bases_color);
@@ -1923,7 +1982,7 @@ Grid::redisplay_left_right_separator_columns (int mti, bool force)
 	if (!tav) {
 		return;
 	}
-	const std::string color = gdk_color_to_string (tav->color ().gobj ());
+	const Gdk::Color color = tav->color ();
 	if (!force && mti < (int)_left_right_separator_color.size () && _left_right_separator_color[mti] == color) {
 		return;
 	}
@@ -2094,7 +2153,7 @@ Grid::redisplay_undefined_automation (Gtk::TreeModel::Row& row, int mti, int cgi
 	set_cell (row, columns->automation_delay[mti][cgi], "");
 
 	// Set undefined background color
-	const std::string& bases_color = gtk_bases_color_str;
+	const Gdk::Color& bases_color = gtk_bases_color;
 	set_cell (row, columns->_automation_background_color[mti][cgi], bases_color);
 	set_cell (row, columns->_automation_delay_background_color[mti][cgi], bases_color);
 }
@@ -2106,7 +2165,7 @@ Grid::redisplay_note_background (TreeModel::Row& row, int mti, int cgi)
 		return;
 	}
 
-	std::string row_background_color = row[columns->_background_color];
+	Gdk::Color row_background_color = row[columns->_background_color];
 	set_cell (row, columns->_note_background_color[mti][cgi], row_background_color);
 	set_cell (row, columns->_channel_background_color[mti][cgi], row_background_color);
 	set_cell (row, columns->_velocity_background_color[mti][cgi], row_background_color);
@@ -2141,9 +2200,9 @@ Grid::redisplay_current_row_background ()
 	/* The row being auditioned overrides the current row colour, so the
 	 * feedback survives the cursor moving back onto it.
 	 */
-	const std::string& color = (current_row_idx == _preview_row_idx) ?
-		preview_row_color_str :
-		(step_edit() ? current_edit_row_color_str : current_row_color_str);
+	const Gdk::Color& color = (current_row_idx == _preview_row_idx) ?
+		preview_row_color :
+		(step_edit() ? current_edit_row_color : current_row_color);
 
 	redisplay_row_background_color (current_row, current_row_idx, color);
 }
@@ -2155,7 +2214,7 @@ Grid::redisplay_current_note_cursor (TreeModel::Row& row, int mti, int cgi)
 		return;
 	}
 
-	const std::string& color = cursor_color_str;
+	const Gdk::Color& color = cursor_color;
 
 	switch (current_note_type) {
 	case TrackerColumn::NoteType::NOTE:
@@ -2185,7 +2244,7 @@ Grid::redisplay_blank_note_foreground (TreeModel::Row& row, int mti, int cgi)
 	set_cell (row, columns->delay[mti][cgi], mk_delay_blank ());
 
 	// Grey out infoless cells
-	const std::string& passive_color = passive_foreground_color_str;
+	const Gdk::Color& passive_color = passive_foreground_color;
 	set_cell (row, columns->_note_foreground_color[mti][cgi], passive_color);
 	set_cell (row, columns->_channel_foreground_color[mti][cgi], passive_color);
 	set_cell (row, columns->_velocity_foreground_color[mti][cgi], passive_color);
@@ -2199,7 +2258,7 @@ Grid::redisplay_automation_background (TreeModel::Row& row, int mti, int cgi)
 		return;
 	}
 
-	std::string row_background_color = row[columns->_background_color];
+	Gdk::Color row_background_color = row[columns->_background_color];
 	set_cell (row, columns->_automation_background_color[mti][cgi], row_background_color);
 	set_cell (row, columns->_automation_delay_background_color[mti][cgi], row_background_color);
 }
@@ -2208,7 +2267,7 @@ void
 Grid::redisplay_note_foreground (TreeModel::Row& row, int row_idx, int mti, int mri, int cgi)
 {
 	if (is_note_displayable (row_idx, mti, mri, cgi)) {
-		const std::string& active_color = active_foreground_color_str;
+		const Gdk::Color& active_color = active_foreground_color;
 
 		// Notes off
 		NotePtr note = pattern.off_note (row_idx, mti, mri, cgi);
@@ -2243,7 +2302,7 @@ Grid::redisplay_note_foreground (TreeModel::Row& row, int row_idx, int mti, int 
 		// Too many notes, not displayable
 		set_cell (row, columns->note_name[mti][cgi], undisplayable_str);
 		set_cell (row, columns->_note_foreground_color[mti][cgi],
-		          active_foreground_color_str);
+		          active_foreground_color);
 	}
 }
 
@@ -2254,7 +2313,7 @@ Grid::redisplay_current_automation_cursor (TreeModel::Row& row, int mti, int cgi
 		return;
 	}
 
-	const std::string& color = cursor_color_str;
+	const Gdk::Color& color = cursor_color;
 
 	switch (current_automation_type) {
 	case TrackerColumn::AutomationType::AUTOMATION:
@@ -2291,7 +2350,7 @@ Grid::redisplay_blank_automation_foreground (TreeModel::Row& row, int mti, int c
 
 	// Fill default foreground color
 	set_cell (row, columns->_automation_delay_foreground_color[mti][cgi],
-	          passive_foreground_color_str);
+	          passive_foreground_color);
 }
 
 void
@@ -2304,13 +2363,13 @@ Grid::redisplay_automation (TreeModel::Row& row, int row_idx, int mti, int mri, 
 		if (delay != 0) {
 			set_cell (row, columns->automation_delay[mti][cgi], TrackerUtils::num_to_string (delay, base (), precision ()));
 			set_cell (row, columns->_automation_delay_foreground_color[mti][cgi],
-			          active_foreground_color_str);
+			          active_foreground_color);
 		}
 	} else {
 		set_cell (row, columns->automation[mti][cgi], undisplayable_str);
 	}
 	set_cell (row, columns->_automation_foreground_color[mti][cgi],
-	          active_foreground_color_str);
+	          active_foreground_color);
 }
 
 void
@@ -2323,7 +2382,7 @@ Grid::redisplay_automation_interpolation (TreeModel::Row& row, int row_idx, int 
 		set_cell (row, columns->automation[mti][cgi], TrackerUtils::num_to_string (inter_val, base (), precision ()));
 	}
 	set_cell (row, columns->_automation_foreground_color[mti][cgi],
-	          passive_foreground_color_str);
+	          passive_foreground_color);
 }
 
 void
@@ -2365,14 +2424,14 @@ Grid::redisplay_row_background (Gtk::TreeModel::Row& row, int row_idx)
 	 * following the playhead, ...).
 	 */
 	if (row_idx == _preview_row_idx) {
-		redisplay_row_background_color (row, row_idx, preview_row_color_str);
+		redisplay_row_background_color (row, row_idx, preview_row_color);
 	} else {
 		redisplay_row_background_color (row, row_idx, row[columns->_background_color]);
 	}
 }
 
 void
-Grid::redisplay_row_background_color (Gtk::TreeModel::Row& row, int row_idx, const std::string& color)
+Grid::redisplay_row_background_color (Gtk::TreeModel::Row& row, int row_idx, const Gdk::Color& color)
 {
 	set_cell (row, columns->_time_background_color, color);
 	for (size_t mti = 0; mti < pattern.tps.size (); mti++) {
@@ -2381,7 +2440,7 @@ Grid::redisplay_row_background_color (Gtk::TreeModel::Row& row, int row_idx, con
 }
 
 void
-Grid::redisplay_row_mti_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const std::string& color)
+Grid::redisplay_row_mti_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const Gdk::Color& color)
 {
 	if (is_region_defined (row_idx, mti)) {
 		// Set current row background color for notes
@@ -2395,7 +2454,7 @@ Grid::redisplay_row_mti_background_color (Gtk::TreeModel::Row& row, int row_idx,
 }
 
 void
-Grid::redisplay_row_mti_notes_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const std::string& color)
+Grid::redisplay_row_mti_notes_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const Gdk::Color& color)
 {
 	size_t available = note_colnums[mti].size ();
 	for (size_t cgi = 0; cgi < pattern.tps[mti]->midi_track_pattern ()->get_ntracks () && cgi < available; cgi++) {
@@ -2407,7 +2466,7 @@ Grid::redisplay_row_mti_notes_background_color (Gtk::TreeModel::Row& row, int ro
 }
 
 void
-Grid::redisplay_row_mti_automations_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const IDParameterSet& id_params, const std::string& color)
+Grid::redisplay_row_mti_automations_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const IDParameterSet& id_params, const Gdk::Color& color)
 {
 	for (const IDParameter& id_param : id_params) {
 		int cgi = to_cgi (mti, id_param);
@@ -2789,32 +2848,27 @@ Grid::note_cell_data (Gtk::CellRenderer* renderer, const Gtk::TreeModel::iterato
 	}
 
 	const Gtk::TreeModelColumn<std::string>* text_col = 0;
-	const Gtk::TreeModelColumn<std::string>* foreground_col = 0;
-	const Gtk::TreeModelColumn<std::string>* background_col = 0;
+	const Gtk::TreeModelColumn<Gdk::Color>* background_col = 0;
 	const std::string* blank = 0;
 
 	switch (type) {
 	case TrackerColumn::NoteType::NOTE:
 		text_col = &columns->note_name[mti][cgi];
-		foreground_col = &columns->_note_foreground_color[mti][cgi];
 		background_col = &columns->_note_background_color[mti][cgi];
 		blank = &mk_note_blank ();
 		break;
 	case TrackerColumn::NoteType::CHANNEL:
 		text_col = &columns->channel[mti][cgi];
-		foreground_col = &columns->_channel_foreground_color[mti][cgi];
 		background_col = &columns->_channel_background_color[mti][cgi];
 		blank = &mk_ch_blank ();
 		break;
 	case TrackerColumn::NoteType::VELOCITY:
 		text_col = &columns->velocity[mti][cgi];
-		foreground_col = &columns->_velocity_foreground_color[mti][cgi];
 		background_col = &columns->_velocity_background_color[mti][cgi];
 		blank = &mk_vel_blank ();
 		break;
 	case TrackerColumn::NoteType::DELAY:
 		text_col = &columns->delay[mti][cgi];
-		foreground_col = &columns->_delay_foreground_color[mti][cgi];
 		background_col = &columns->_delay_background_color[mti][cgi];
 		blank = &mk_delay_blank ();
 		break;
@@ -2824,13 +2878,12 @@ Grid::note_cell_data (Gtk::CellRenderer* renderer, const Gtk::TreeModel::iterato
 
 	Gtk::TreeModel::Row row = *iter;
 	std::string text = row[*text_col];
-	std::string background = row[*background_col];
+	Gdk::Color background = row[*background_col];
 
 	// Undefined cells (outside any region) intentionally have no content.  They
 	// are marked with the gtk_bases background colour by
 	// redisplay_undefined_note().  Do not turn them into blank placeholders.
-	if (text.empty () && !background.empty () &&
-	    background == gtk_bases_color_str) {
+	if (text.empty () && background == gtk_bases_color) {
 		return;
 	}
 
@@ -2838,15 +2891,10 @@ Grid::note_cell_data (Gtk::CellRenderer* renderer, const Gtk::TreeModel::iterato
 		text_renderer->property_text () = *blank;
 	}
 
-	if (std::string (row[*foreground_col]).empty ()) {
-		text_renderer->property_foreground () =
-			passive_foreground_color_str;
-	}
-
-	if (background.empty ()) {
-		std::string row_background = row[columns->_background_color];
-		text_renderer->property_cell_background () = row_background;
-	}
+	// Background and foreground colors come straight from the model columns
+	// (bound via the *-gdk attributes); every row's color columns are
+	// initialized at creation time (see init_colors) and repainted by the
+	// redisplay passes, so no fallback is needed here.
 }
 
 void
@@ -2928,7 +2976,7 @@ Grid::redisplay_note_cell_selection (int row_idx, const Gtk::TreeViewColumn* col
 	int mti = to_mti (col);
 	int cgi = to_cgi (col);
 	Gtk::TreeModel::Row row = to_row (row_idx);
-	const std::string& sel_color = selection_color_str;
+	const Gdk::Color& sel_color = selection_color;
 	switch (get_note_type (col)) {
 	case TrackerColumn::NoteType::NOTE:
 		set_cell (row, columns->_note_background_color[mti][cgi], sel_color);
@@ -2954,7 +3002,7 @@ Grid::redisplay_automation_cell_selection (int row_idx, const Gtk::TreeViewColum
 	int mti = to_mti (col);
 	int cgi = to_cgi (col);
 	Gtk::TreeModel::Row row = to_row (row_idx);
-	const std::string& sel_color = selection_color_str;
+	const Gdk::Color& sel_color = selection_color;
 	switch (get_automation_type (col)) {
 	case TrackerColumn::AutomationType::AUTOMATION:
 		set_cell (row, columns->_automation_background_color[mti][cgi], sel_color);
@@ -4697,7 +4745,7 @@ Grid::show_preview_row (int row_idx)
 	}
 
 	_preview_row_idx = row_idx;
-	redisplay_row_background_color (row, row_idx, preview_row_color_str);
+	redisplay_row_background_color (row, row_idx, preview_row_color);
 }
 
 void
@@ -5708,7 +5756,7 @@ Grid::setup_time_column ()
 	Gtk::CellRenderer* time_cellrenderer = time_column->get_first_cell_renderer ();
 
 	// Link to color attributes
-	time_column->add_attribute (time_cellrenderer->property_cell_background (), columns->_time_background_color);
+	time_column->add_attribute (time_cellrenderer->property_cell_background_gdk (), columns->_time_background_color);
 
 	time_view.append_column (*time_column);
 }
@@ -5904,7 +5952,7 @@ Grid::setup_left_separator_column (int mti)
 	CellRenderer* left_separator_cellrenderer = left_separator_columns[mti]->get_first_cell_renderer ();
 
 	// Link to color attributes
-	left_separator_columns[mti]->add_attribute (left_separator_cellrenderer->property_cell_background (), columns->_left_right_separator_background_color[mti]);
+	left_separator_columns[mti]->add_attribute (left_separator_cellrenderer->property_cell_background_gdk (), columns->_left_right_separator_background_color[mti]);
 
 	// Set width
 	left_separator_columns[mti]->set_min_width (LEFT_RIGHT_SEPARATOR_WIDTH);
@@ -5933,8 +5981,8 @@ Grid::setup_note_column (int mti, int cgi)
 	CellRendererText* note_cellrenderer = dynamic_cast<CellRendererText*> (note_columns[mti][cgi]->get_first_cell_renderer ());
 
 	// Link to color attributes
-	note_columns[mti][cgi]->add_attribute (note_cellrenderer->property_cell_background (), columns->_note_background_color[mti][cgi]);
-	note_columns[mti][cgi]->add_attribute (note_cellrenderer->property_foreground (), columns->_note_foreground_color[mti][cgi]);
+	note_columns[mti][cgi]->add_attribute (note_cellrenderer->property_cell_background_gdk (), columns->_note_background_color[mti][cgi]);
+	note_columns[mti][cgi]->add_attribute (note_cellrenderer->property_foreground_gdk (), columns->_note_foreground_color[mti][cgi]);
 
 	// Link to editing methods
 	// NEXT: refactor
@@ -5957,8 +6005,8 @@ Grid::setup_note_channel_column (int mti, int cgi)
 	CellRendererText* channel_cellrenderer = dynamic_cast<CellRendererText*> (channel_columns[mti][cgi]->get_first_cell_renderer ());
 
 	// Link to color attribute
-	channel_columns[mti][cgi]->add_attribute (channel_cellrenderer->property_cell_background (), columns->_channel_background_color[mti][cgi]);
-	channel_columns[mti][cgi]->add_attribute (channel_cellrenderer->property_foreground (), columns->_channel_foreground_color[mti][cgi]);
+	channel_columns[mti][cgi]->add_attribute (channel_cellrenderer->property_cell_background_gdk (), columns->_channel_background_color[mti][cgi]);
+	channel_columns[mti][cgi]->add_attribute (channel_cellrenderer->property_foreground_gdk (), columns->_channel_foreground_color[mti][cgi]);
 
 	// Link attributes
 	channel_columns[mti][cgi]->add_attribute (channel_cellrenderer->property_attributes (), columns->_channel_attributes[mti][cgi]);
@@ -5983,8 +6031,8 @@ Grid::setup_note_velocity_column (int mti, int cgi)
 	CellRendererText* velocity_cellrenderer = dynamic_cast<CellRendererText*> (velocity_columns[mti][cgi]->get_first_cell_renderer ());
 
 	// Link to color attribute
-	velocity_columns[mti][cgi]->add_attribute (velocity_cellrenderer->property_cell_background (), columns->_velocity_background_color[mti][cgi]);
-	velocity_columns[mti][cgi]->add_attribute (velocity_cellrenderer->property_foreground (), columns->_velocity_foreground_color[mti][cgi]);
+	velocity_columns[mti][cgi]->add_attribute (velocity_cellrenderer->property_cell_background_gdk (), columns->_velocity_background_color[mti][cgi]);
+	velocity_columns[mti][cgi]->add_attribute (velocity_cellrenderer->property_foreground_gdk (), columns->_velocity_foreground_color[mti][cgi]);
 
 	// Link to attributes
 	velocity_columns[mti][cgi]->add_attribute (velocity_cellrenderer->property_attributes (), columns->_velocity_attributes[mti][cgi]);
@@ -6014,8 +6062,8 @@ Grid::setup_note_delay_column (int mti, int cgi)
 	CellRendererText* delay_cellrenderer = dynamic_cast<CellRendererText*> (delay_columns[mti][cgi]->get_first_cell_renderer ());
 
 	// Link to color attribute
-	delay_columns[mti][cgi]->add_attribute (delay_cellrenderer->property_cell_background (), columns->_delay_background_color[mti][cgi]);
-	delay_columns[mti][cgi]->add_attribute (delay_cellrenderer->property_foreground (), columns->_delay_foreground_color[mti][cgi]);
+	delay_columns[mti][cgi]->add_attribute (delay_cellrenderer->property_cell_background_gdk (), columns->_delay_background_color[mti][cgi]);
+	delay_columns[mti][cgi]->add_attribute (delay_cellrenderer->property_foreground_gdk (), columns->_delay_foreground_color[mti][cgi]);
 
 	// Link attributes
 	delay_columns[mti][cgi]->add_attribute (delay_cellrenderer->property_attributes (), columns->_delay_attributes[mti][cgi]);
@@ -6053,8 +6101,8 @@ Grid::setup_automation_column (int mti, int cgi)
 	CellRendererText* automation_cellrenderer = dynamic_cast<CellRendererText*> (automation_columns[mti][cgi]->get_first_cell_renderer ());
 
 	// Link to color attributes
-	automation_columns[mti][cgi]->add_attribute (automation_cellrenderer->property_cell_background (), columns->_automation_background_color[mti][cgi]);
-	automation_columns[mti][cgi]->add_attribute (automation_cellrenderer->property_foreground (), columns->_automation_foreground_color[mti][cgi]);
+	automation_columns[mti][cgi]->add_attribute (automation_cellrenderer->property_cell_background_gdk (), columns->_automation_background_color[mti][cgi]);
+	automation_columns[mti][cgi]->add_attribute (automation_cellrenderer->property_foreground_gdk (), columns->_automation_foreground_color[mti][cgi]);
 
 	// Link attributes
 	automation_columns[mti][cgi]->add_attribute (automation_cellrenderer->property_attributes (), columns->_automation_attributes[mti][cgi]);
@@ -6080,8 +6128,8 @@ Grid::setup_automation_delay_column (int mti, int cgi)
 	CellRendererText* automation_delay_cellrenderer = dynamic_cast<CellRendererText*> (automation_delay_columns[mti][cgi]->get_first_cell_renderer ());
 
 	// Link to color attributes
-	automation_delay_columns[mti][cgi]->add_attribute (automation_delay_cellrenderer->property_cell_background (), columns->_automation_delay_background_color[mti][cgi]);
-	automation_delay_columns[mti][cgi]->add_attribute (automation_delay_cellrenderer->property_foreground (), columns->_automation_delay_foreground_color[mti][cgi]);
+	automation_delay_columns[mti][cgi]->add_attribute (automation_delay_cellrenderer->property_cell_background_gdk (), columns->_automation_delay_background_color[mti][cgi]);
+	automation_delay_columns[mti][cgi]->add_attribute (automation_delay_cellrenderer->property_foreground_gdk (), columns->_automation_delay_foreground_color[mti][cgi]);
 
 	// Link attributes
 	automation_delay_columns[mti][cgi]->add_attribute (automation_delay_cellrenderer->property_attributes (), columns->_automation_delay_attributes[mti][cgi]);
@@ -6117,7 +6165,7 @@ Grid::setup_right_separator_column (int mti)
 	CellRenderer* right_separator_cellrenderer = right_separator_columns[mti]->get_first_cell_renderer ();
 
 	// Link to color attributes
-	right_separator_columns[mti]->add_attribute (right_separator_cellrenderer->property_cell_background (), columns->_left_right_separator_background_color[mti]);
+	right_separator_columns[mti]->add_attribute (right_separator_cellrenderer->property_cell_background_gdk (), columns->_left_right_separator_background_color[mti]);
 
 	// Set width
 	right_separator_columns[mti]->set_min_width (LEFT_RIGHT_SEPARATOR_WIDTH);

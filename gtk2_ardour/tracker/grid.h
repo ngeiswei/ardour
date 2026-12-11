@@ -20,6 +20,7 @@
 #define __ardour_tracker_tracker_grid_h_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -81,38 +82,46 @@ public:
 		// given dimensions.  Must be called after ensure_tracks().
 		void add_all_columns (size_t ntracks, size_t nnotes, size_t nauto);
 
+		// Initialize every color column of a freshly created row to the
+		// given defaults.  Color columns are always applied to their
+		// renderer (via the *-gdk attributes), so a cell whose color is
+		// never (re)written by a redisplay must still hold a sane value.
+		void init_colors (Gtk::TreeModel::Row& row,
+		                    const Gdk::Color& background,
+		                    const Gdk::Color& foreground) const;
+
 		// TODO: add empty columns to separate between each note track and each automations
-		Gtk::TreeModelColumn<std::string> _background_color; // TODO: use Gdk::Color, maybe
-		Gtk::TreeModelColumn<std::string> _time_background_color;
+		Gtk::TreeModelColumn<Gdk::Color> _background_color;
+		Gtk::TreeModelColumn<Gdk::Color> _time_background_color;
 		// TODO: maybe use a row_idx column to rapidely retrieve the row_idx of a row
 		Gtk::TreeModelColumn<std::string> time;
-		std::vector<Gtk::TreeModelColumn<std::string> > _left_right_separator_background_color;
+		std::vector<Gtk::TreeModelColumn<Gdk::Color> > _left_right_separator_background_color;
 		std::vector<Gtk::TreeModelColumn<std::string> > left_separator;
 		std::vector<Gtk::TreeModelColumn<std::string> > region_name;
 		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > note_name;
-		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _note_background_color; // TODO: use Gdk::Color
-		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _note_foreground_color;
-		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > channel; // TODO: use Gdk::Color
-		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _channel_background_color; // TODO: use Gdk::Color
-		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _channel_foreground_color; // TODO: use Gdk::Color
+		std::vector<std::vector<Gtk::TreeModelColumn<Gdk::Color> > > _note_background_color;
+		std::vector<std::vector<Gtk::TreeModelColumn<Gdk::Color> > > _note_foreground_color;
+		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > channel;
+		std::vector<std::vector<Gtk::TreeModelColumn<Gdk::Color> > > _channel_background_color;
+		std::vector<std::vector<Gtk::TreeModelColumn<Gdk::Color> > > _channel_foreground_color;
 		std::vector<std::vector<Gtk::TreeModelColumn<Pango::AttrList> > > _channel_attributes;
 		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > velocity;
-		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _velocity_background_color; // TODO: use Gdk::Color
-		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _velocity_foreground_color; // TODO: use Gdk::Color
+		std::vector<std::vector<Gtk::TreeModelColumn<Gdk::Color> > > _velocity_background_color;
+		std::vector<std::vector<Gtk::TreeModelColumn<Gdk::Color> > > _velocity_foreground_color;
 		std::vector<std::vector<Gtk::TreeModelColumn<Pango::AttrList> > > _velocity_attributes;
 		std::vector<std::vector<Gtk::TreeModelColumn<Pango::Alignment> > > _velocity_alignment;
 		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > delay;
-		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _delay_background_color; // TODO: use Gdk::Color
-		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _delay_foreground_color; // TODO: use Gdk::Color
+		std::vector<std::vector<Gtk::TreeModelColumn<Gdk::Color> > > _delay_background_color;
+		std::vector<std::vector<Gtk::TreeModelColumn<Gdk::Color> > > _delay_foreground_color;
 		std::vector<std::vector<Gtk::TreeModelColumn<Pango::AttrList> > > _delay_attributes;
 		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _note_empty; // empty column used as separator
 		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > automation;
-		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _automation_background_color; // TODO: use Gdk::Color
-		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _automation_foreground_color; // TODO: use Gdk::Color
+		std::vector<std::vector<Gtk::TreeModelColumn<Gdk::Color> > > _automation_background_color;
+		std::vector<std::vector<Gtk::TreeModelColumn<Gdk::Color> > > _automation_foreground_color;
 		std::vector<std::vector<Gtk::TreeModelColumn<Pango::AttrList> > > _automation_attributes;
 		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > automation_delay;
-		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _automation_delay_background_color; // TODO: use Gdk::Color
-		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _automation_delay_foreground_color; // TODO: use Gdk::Color
+		std::vector<std::vector<Gtk::TreeModelColumn<Gdk::Color> > > _automation_delay_background_color;
+		std::vector<std::vector<Gtk::TreeModelColumn<Gdk::Color> > > _automation_delay_foreground_color;
 		std::vector<std::vector<Gtk::TreeModelColumn<Pango::AttrList> > > _automation_delay_attributes;
 		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _automation_empty; // empty column used as separator
 		std::vector<Gtk::TreeModelColumn<std::string> > right_separator;
@@ -247,10 +256,10 @@ public:
 	void redisplay_automation_interpolation (Gtk::TreeModel::Row& row, int row_idx, int mti, int mri, int cgi, const IDParameter& id_param);
 	void redisplay_cell_background (int row_idx, int col_idx);
 	void redisplay_row_background (Gtk::TreeModel::Row& row, int row_idx);
-	void redisplay_row_background_color (Gtk::TreeModel::Row& row, int row_idx, const std::string& color);
-	void redisplay_row_mti_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const std::string& color);
-	void redisplay_row_mti_notes_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const std::string& color);
-	void redisplay_row_mti_automations_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const IDParameterSet& id_params, const std::string& color);
+	void redisplay_row_background_color (Gtk::TreeModel::Row& row, int row_idx, const Gdk::Color& color);
+	void redisplay_row_mti_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const Gdk::Color& color);
+	void redisplay_row_mti_notes_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const Gdk::Color& color);
+	void redisplay_row_mti_automations_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const IDParameterSet& id_params, const Gdk::Color& color);
 	void redisplay_current_row ();
 	void redisplay_pattern ();
 	void redisplay_track (int mti, const TrackPatternPhenomenalDiff* tp_diff = 0);
@@ -993,31 +1002,20 @@ private:
 	std::vector<std::set<int> > available_automation_columns;
 
 	// Colors from config
-	Gtkmm2ext::Color gtk_bases_color;
-	Gtkmm2ext::Color beat_background_color;
-	Gtkmm2ext::Color bar_background_color;
-	Gtkmm2ext::Color background_color;
-	Gtkmm2ext::Color active_foreground_color;
-	Gtkmm2ext::Color passive_foreground_color;
-	Gtkmm2ext::Color cursor_color;
-	Gtkmm2ext::Color current_row_color;
-	Gtkmm2ext::Color current_edit_row_color;
-	Gtkmm2ext::Color selection_color;
-	Gtkmm2ext::Color preview_row_color;
-
-	// Precomputed #rrggbb strings for the colors above.  Cell rendering uses
-	// these directly instead of converting a color for every cell.
-	std::string gtk_bases_color_str;
-	std::string beat_background_color_str;
-	std::string bar_background_color_str;
-	std::string background_color_str;
-	std::string active_foreground_color_str;
-	std::string passive_foreground_color_str;
-	std::string cursor_color_str;
-	std::string current_row_color_str;
-	std::string current_edit_row_color_str;
-	std::string selection_color_str;
-	std::string preview_row_color_str;
+	// The colors below are stored in the model-native Gdk representation so
+	// that they can be written to the model's color columns without any
+	// per-cell conversion or string formatting.
+	Gdk::Color gtk_bases_color;
+	Gdk::Color beat_background_color;
+	Gdk::Color bar_background_color;
+	Gdk::Color background_color;
+	Gdk::Color active_foreground_color;
+	Gdk::Color passive_foreground_color;
+	Gdk::Color cursor_color;
+	Gdk::Color current_row_color;
+	Gdk::Color current_edit_row_color;
+	Gdk::Color selection_color;
+	Gdk::Color preview_row_color;
 
 	// Keep track of phenomenal differences between prev_pattern and pattern so
 	// speed up redisplay_grid
@@ -1059,7 +1057,7 @@ private:
 	// with the number of rows it was applied to.  Lets
 	// redisplay_left_right_separator_columns() avoid rewriting every row when
 	// nothing changed.
-	std::vector<std::string> _left_right_separator_color;
+	std::vector<std::optional<Gdk::Color> > _left_right_separator_color;
 	int _left_right_separator_nrows;
 
 	// Stack keeping track of when to skip follow_playhead to avoid
