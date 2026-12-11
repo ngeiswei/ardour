@@ -18,6 +18,7 @@ tracker_sources = [
         'grid_header.cc',
         'tracker_editor.cc',
         'grid.cc',
+        'grid_model.cc',
         'tracker_column.cc',
         'subgrid_selector.cc',
 ]
