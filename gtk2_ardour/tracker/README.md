@@ -46,11 +46,9 @@ A documentation can be found [here](DOCUMENTATION.md).
 - [ ] Have the playhead move only stop notes coming from the tracks, not the
       notes coming from midi input
 - [ ] What to do when playing and step editing is on?
-- [ ] Fix window focus (the tracker editor window should have focus right away)
 - [ ] Support toggling visibility of regions and tracks, as well as reordering
       tracks and automations
 - [ ] Add access from top menu Windows->Tracker Editor
-- [ ] Support shift-tab to move from right to left
 - [ ] Add piano keyboard display (see gtk_pianokeyboard.h)
 - [ ] Support layered regions
 - [ ] Maybe only have Octave, Ch, Vel in main toolbar is there is a midi track
