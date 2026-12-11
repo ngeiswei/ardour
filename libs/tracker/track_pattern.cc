@@ -133,49 +133,49 @@ TrackPattern::update ()
 }
 
 Temporal::Beats
-TrackPattern::region_relative_beats (int rowi, int mri, int delay) const
+TrackPattern::region_relative_beats (RowIdx rowi, MriIdx mri, int delay) const
 {
 	return Temporal::Beats ();
 }
 
 int64_t
-TrackPattern::region_relative_delay_ticks (const Temporal::Beats& event_time, int rowi, int mri) const
+TrackPattern::region_relative_delay_ticks (const Temporal::Beats& event_time, RowIdx rowi, MriIdx mri) const
 {
 	return 0;
 }
 
 bool
-TrackPattern::is_automation_displayable (int rowi, int mri, const IDParameter& id_param) const
+TrackPattern::is_automation_displayable (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
 	return track_all_automations_pattern.is_displayable (rowi, id_param);
 }
 
 size_t
-TrackPattern::control_events_count (int rowi, int mri, const IDParameter& id_param) const
+TrackPattern::control_events_count (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
 	return track_all_automations_pattern.control_events_count (rowi, id_param);
 }
 
 bool
-TrackPattern::is_region_defined (int rowi) const
+TrackPattern::is_region_defined (RowIdx rowi) const
 {
 	return false;
 }
 
-int
-TrackPattern::to_rrri (int rowi, int mri) const
+RowIdx
+TrackPattern::to_rrri (RowIdx rowi, MriIdx mri) const
 {
 	return rowi;
 }
 
-int
-TrackPattern::to_rrri (int rowi) const
+RowIdx
+TrackPattern::to_rrri (RowIdx rowi) const
 {
 	return rowi;
 }
 
-int
-TrackPattern::to_mri (int rowi) const
+MriIdx
+TrackPattern::to_mri (RowIdx rowi) const
 {
 	return -1;
 }
@@ -193,55 +193,55 @@ TrackPattern::is_empty (const IDParameter& id_param) const
 }
 
 std::vector<Temporal::BBT_Time>
-TrackPattern::get_automation_bbt_seq (int rowi, int mri, const IDParameter& id_param) const
+TrackPattern::get_automation_bbt_seq (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
 	return track_all_automations_pattern.get_automation_bbt_seq (rowi, id_param);
 }
 
 std::pair<double, bool>
-TrackPattern::get_automation_value (int rowi, int mri, const IDParameter& id_param) const
+TrackPattern::get_automation_value (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
 	return track_all_automations_pattern.get_automation_value (rowi, id_param);
 }
 
 std::vector<double>
-TrackPattern::get_automation_value_seq (int rowi, int mri, const IDParameter& id_param) const
+TrackPattern::get_automation_value_seq (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
 	return track_all_automations_pattern.get_automation_value_seq (rowi, id_param);
 }
 
 double
-TrackPattern::get_automation_interpolation_value (int rowi, int mri, const IDParameter& id_param) const
+TrackPattern::get_automation_interpolation_value (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
 	return track_all_automations_pattern.get_automation_interpolation_value (rowi, id_param);
 }
 
 void
-TrackPattern::set_automation_value (double val, int rowi, int mri, const IDParameter& id_param, int delay)
+TrackPattern::set_automation_value (double val, RowIdx rowi, MriIdx mri, const IDParameter& id_param, int delay)
 {
 	track_all_automations_pattern.set_automation_value (val, rowi, id_param, delay);
 }
 
 void
-TrackPattern::delete_automation_value (int rowi, int mri, const IDParameter& id_param)
+TrackPattern::delete_automation_value (RowIdx rowi, MriIdx mri, const IDParameter& id_param)
 {
 	track_all_automations_pattern.delete_automation_value (rowi, id_param);
 }
 
 std::pair<int, bool>
-TrackPattern::get_automation_delay (int rowi, int mri, const IDParameter& id_param) const
+TrackPattern::get_automation_delay (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
 	return track_all_automations_pattern.get_automation_delay (rowi, id_param);
 }
 
 std::vector<int>
-TrackPattern::get_automation_delay_seq (int rowi, int mri, const IDParameter& id_param) const
+TrackPattern::get_automation_delay_seq (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
 	return track_all_automations_pattern.get_automation_delay_seq (rowi, id_param);
 }
 
 void
-TrackPattern::set_automation_delay (int delay, int rowi, int mri, const IDParameter& id_param)
+TrackPattern::set_automation_delay (int delay, RowIdx rowi, MriIdx mri, const IDParameter& id_param)
 {
 	track_all_automations_pattern.set_automation_delay (delay, rowi, id_param);
 }
@@ -265,25 +265,25 @@ TrackPattern::is_param_enabled (const IDParameter& id_param) const
 }
 
 IDParameterSet
-TrackPattern::get_enabled_parameters (int mri) const
+TrackPattern::get_enabled_parameters (MriIdx mri) const
 {
 	return track_all_automations_pattern.get_enabled_parameters ();
 }
 
 bool
-TrackPattern::is_integer (int mri, const IDParameter& id_param) const
+TrackPattern::is_integer (MriIdx mri, const IDParameter& id_param) const
 {
 	return track_all_automations_pattern.is_integer (id_param);
 }
 
 double
-TrackPattern::lower (int rowi, const IDParameter& id_param) const
+TrackPattern::lower (RowIdx rowi, const IDParameter& id_param) const
 {
 	return track_all_automations_pattern.lower (id_param);
 }
 
 double
-TrackPattern::upper (int rowi, const IDParameter& id_param) const
+TrackPattern::upper (RowIdx rowi, const IDParameter& id_param) const
 {
 	return track_all_automations_pattern.upper (id_param);
 }

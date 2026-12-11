@@ -35,7 +35,7 @@ PatternPhenomenalDiff::to_string (const std::string& indent) const
 	ss << BasePatternPhenomenalDiff::to_string (indent) << std::endl;
 	ss << indent << "mti2tp_diff:";
 	for (Mti2TrackPatternDiff::const_iterator it = mti2tp_diff.begin (); it != mti2tp_diff.end (); ++it) {
-		int mti = it->first;
+		MtiIdx mti = it->first;
 		ss << std::endl << indent + "  " << "track_pattern_diff[" << mti << "]:" << std::endl;
 		ss << it->second->to_string (indent + "    ");
 	}

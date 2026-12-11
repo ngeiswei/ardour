@@ -89,10 +89,10 @@ AutomationPattern::operator= (const AutomationPattern& other)
 }
 
 void
-AutomationPattern::rows_diff (const RowToControlEvents& l_row2ces, const RowToControlEvents& r_row2ces, std::set<int>& rows) const
+AutomationPattern::rows_diff (const RowToControlEvents& l_row2ces, const RowToControlEvents& r_row2ces, std::set<RowIdx>& rows) const
 {
 	for (RowToControlEvents::const_iterator l_it = l_row2ces.begin (); l_it != l_row2ces.end ();) {
-		int row = l_it->first;
+		RowIdx row = l_it->first;
 		const Evoral::ControlEvent& l_ce = *l_it->second;
 
 		// First, look at the difference in displayability
@@ -118,14 +118,14 @@ AutomationPattern::rows_diff (const RowToControlEvents& l_row2ces, const RowToCo
 			if (!TrackerUtils::is_equal (l_ce, r_ce)) {
 				// Update all affected row, taking interpolation into account
 				std::pair<int, int> r = prev_next_range (l_it, l_row2ces);
-				for (int rowi = r.first; rowi <= r.second; rowi++) {
+				for (RowIdx rowi = r.first; rowi <= r.second; rowi++) {
 					rows.insert (rowi);
 				}
 			}
 		} else {
 			// Update all affected row, taking interpolation into account
 			std::pair<int, int> r = prev_next_range (l_it, l_row2ces);
-			for (int rowi = r.first; rowi <= r.second; rowi++) {
+			for (RowIdx rowi = r.first; rowi <= r.second; rowi++) {
 				rows.insert (rowi);
 			}
 		}
@@ -252,7 +252,7 @@ AutomationPattern::update_automation (const Evoral::Parameter& param, Automation
 void
 AutomationPattern::update_automation_event (const Evoral::Parameter& param, ARDOUR::AutomationList::iterator ev_it)
 {
-	int row = find_nearest_row (param, ev_it);
+	RowIdx row = find_nearest_row (param, ev_it);
 	if (row != INVALID_ROW) {
 		param_to_row_to_ces[param].insert (RowToControlEvents::value_type (row, *ev_it));
 		param_to_ce_to_row[param].insert (ControlEventToRow::value_type (*ev_it, row));
@@ -260,7 +260,7 @@ AutomationPattern::update_automation_event (const Evoral::Parameter& param, ARDO
 }
 
 bool
-AutomationPattern::is_row_available (const Evoral::Parameter& param, int row, ARDOUR::AutomationList::iterator ev_it) const
+AutomationPattern::is_row_available (const Evoral::Parameter& param, RowIdx row, ARDOUR::AutomationList::iterator ev_it) const
 {
 	// Count how many events are already at this row
 	size_t rec = control_events_count (row, param);
@@ -283,15 +283,15 @@ AutomationPattern::row_suggestion (const Evoral::Parameter& param, ARDOUR::Autom
 	Temporal::Beats beats = event2beats (param, ev);
 
 	// Evaluate possible rows
-	int cent_row = row_at_beats (beats);
-	int prev_row = row_at_beats_max_delay (beats);
-	int next_row = row_at_beats_min_delay (beats);
+	RowIdx cent_row = row_at_beats (beats);
+	RowIdx prev_row = row_at_beats_max_delay (beats);
+	RowIdx next_row = row_at_beats_min_delay (beats);
 
 	// Default ranking
-	int ranked_row[3];
+	RowIdx ranked_row[3];
 	ranked_row[0] = cent_row;
-	ranked_row[1] = prev_row < cent_row ? prev_row : INVALID_ROW;
-	ranked_row[2] = cent_row < next_row ? next_row : INVALID_ROW;
+	ranked_row[1] = prev_row < cent_row ? prev_row : invalid_row;
+	ranked_row[2] = cent_row < next_row ? next_row : invalid_row;
 
 	// Overwrite ranking according to previous param_to_ce_to_row
 	ParamToControlEventToRow::const_iterator pcr_it = _prev_param_to_ce_to_row.find (param);
@@ -307,14 +307,14 @@ AutomationPattern::row_suggestion (const Evoral::Parameter& param, ARDOUR::Autom
 			} else if (ev_row == next_row && cent_row < next_row) {
 				ranked_row[0] = next_row;
 				ranked_row[1] = cent_row;
-				ranked_row[2] = prev_row < cent_row ? prev_row : INVALID_ROW;
+				ranked_row[2] = prev_row < cent_row ? prev_row : invalid_row;
 			}
 		}
 	}
 
 	// Select row according to its ranking
 	repair_ranked_row (ranked_row);
-	return rank < 3 ? ranked_row[rank] : INVALID_ROW;
+	return rank < 3 ? ranked_row[rank] : invalid_row;
 }
 
 bool
@@ -337,7 +337,7 @@ AutomationPattern::centered_row (const Evoral::Parameter& param, ARDOUR::Automat
 	return INVALID_ROW;
 }
 
-int
+RowIdx
 AutomationPattern::next_row (const Evoral::Parameter& param, ARDOUR::AutomationList::iterator ev_it) const
 {
 	if (is_valid(param, ev_it)) {
@@ -351,7 +351,7 @@ int
 AutomationPattern::find_nearest_row (const Evoral::Parameter& param, ARDOUR::AutomationList::iterator ev_it) const
 {
 	int rank = 0;
-	int row = row_suggestion (param, ev_it, rank);
+	RowIdx row = row_suggestion (param, ev_it, rank);
 	int default_row = row;
 	do {
 		if (is_row_available (param, row, ev_it)) {
@@ -403,7 +403,7 @@ AutomationPattern::get_actl (const Evoral::Parameter& param) const
 }
 
 size_t
-AutomationPattern::control_events_count (int rowi, const Evoral::Parameter& param) const
+AutomationPattern::control_events_count (RowIdx rowi, const Evoral::Parameter& param) const
 {
 	ParamToRowToControlEvents::const_iterator it = param_to_row_to_ces.find (param);
 	if (it != param_to_row_to_ces.end ()) {
@@ -413,7 +413,7 @@ AutomationPattern::control_events_count (int rowi, const Evoral::Parameter& para
 }
 
 RowToControlEventsRange
-AutomationPattern::control_events_range (int rowi, const Evoral::Parameter& param) const
+AutomationPattern::control_events_range (RowIdx rowi, const Evoral::Parameter& param) const
 {
 	return param_to_row_to_ces.find (param)->second.equal_range (rowi);
 }
@@ -451,20 +451,20 @@ AutomationPattern::get_alist (const Evoral::Parameter& param) const
 }
 
 bool
-AutomationPattern::is_displayable (int row, const Evoral::Parameter& param) const
+AutomationPattern::is_displayable (RowIdx row, const Evoral::Parameter& param) const
 {
 	ParamToRowToControlEvents::const_iterator pit = param_to_row_to_ces.find (param);
 	return pit == param_to_row_to_ces.end () || is_displayable (row, pit->second);
 }
 
 bool
-AutomationPattern::is_displayable (int row, const RowToControlEvents& r2ces)
+AutomationPattern::is_displayable (RowIdx row, const RowToControlEvents& r2ces)
 {
 	return r2ces.count (row) <= 1;
 }
 
 AutomationListIt
-AutomationPattern::get_alist_iterator (int rowi, const Evoral::Parameter& param)
+AutomationPattern::get_alist_iterator (RowIdx rowi, const Evoral::Parameter& param)
 {
 	Temporal::timepos_t when = get_control_event (rowi, param)->when;
 	AutomationListPtr alist = get_alist (param);
@@ -477,14 +477,14 @@ AutomationPattern::get_alist_iterator (int rowi, const Evoral::Parameter& param)
 }
 
 Evoral::ControlEvent*
-AutomationPattern::get_control_event (int rowi, const Evoral::Parameter& param)
+AutomationPattern::get_control_event (RowIdx rowi, const Evoral::Parameter& param)
 {
 	// Delegate to the const overload
 	return const_cast<Evoral::ControlEvent*> (static_cast<const AutomationPattern*> (this)->get_control_event (rowi, param));
 }
 
 const Evoral::ControlEvent*
-AutomationPattern::get_control_event (int rowi, const Evoral::Parameter& param) const
+AutomationPattern::get_control_event (RowIdx rowi, const Evoral::Parameter& param) const
 {
 	ParamToRowToControlEvents::const_iterator it = param_to_row_to_ces.find (param);
 	if (it == param_to_row_to_ces.end ()) {
@@ -500,7 +500,7 @@ AutomationPattern::get_control_event (int rowi, const Evoral::Parameter& param) 
 }
 
 std::vector<Temporal::BBT_Time>
-AutomationPattern::get_automation_bbt_seq (int rowi, const Evoral::Parameter& param) const
+AutomationPattern::get_automation_bbt_seq (RowIdx rowi, const Evoral::Parameter& param) const
 {
 	std::vector<Temporal::BBT_Time> bbt_seq;
 	RowToControlEventsRange rng = control_events_range (rowi, param);
@@ -511,7 +511,7 @@ AutomationPattern::get_automation_bbt_seq (int rowi, const Evoral::Parameter& pa
 }
 
 std::pair<double, bool>
-AutomationPattern::get_automation_value (int rowi, const Evoral::Parameter& param) const
+AutomationPattern::get_automation_value (RowIdx rowi, const Evoral::Parameter& param) const
 {
 	if (const Evoral::ControlEvent* ce = get_control_event (rowi, param)) {
 		return std::make_pair (ce->value, true);
@@ -527,7 +527,7 @@ AutomationPattern::get_automation_value (RowToControlEvents::const_iterator it) 
 }
 
 std::vector<double>
-AutomationPattern::get_automation_value_seq (int rowi, const Evoral::Parameter& param) const
+AutomationPattern::get_automation_value_seq (RowIdx rowi, const Evoral::Parameter& param) const
 {
 	std::vector<double> value_seq;
 	RowToControlEventsRange rng = control_events_range (rowi, param);
@@ -538,7 +538,7 @@ AutomationPattern::get_automation_value_seq (int rowi, const Evoral::Parameter& 
 }
 
 double
-AutomationPattern::get_automation_interpolation_value (int rowi, const Evoral::Parameter& param) const
+AutomationPattern::get_automation_interpolation_value (RowIdx rowi, const Evoral::Parameter& param) const
 {
 	double inter_auto_val = 0;
 	if (const AutomationListPtr alist = get_alist (param)) {
@@ -555,7 +555,7 @@ AutomationPattern::get_automation_interpolation_value (int rowi, const Evoral::P
 }
 
 void
-AutomationPattern::set_automation_value (double val, int rowi, const Evoral::Parameter& param, int delay)
+AutomationPattern::set_automation_value (double val, RowIdx rowi, const Evoral::Parameter& param, int delay)
 {
 	// Fetch automation control and list
 	AutomationControlPtr actl = get_actl (param);
@@ -585,7 +585,7 @@ AutomationPattern::set_automation_value (double val, int rowi, const Evoral::Par
 }
 
 void
-AutomationPattern::delete_automation_value (int rowi, const Evoral::Parameter& param)
+AutomationPattern::delete_automation_value (RowIdx rowi, const Evoral::Parameter& param)
 {
 	AutomationListPtr alist = get_alist (param);
 	if (!alist) {
@@ -595,13 +595,13 @@ AutomationPattern::delete_automation_value (int rowi, const Evoral::Parameter& p
 }
 
 std::pair<int, bool>
-AutomationPattern::get_automation_delay (int rowi, const Evoral::Parameter& param) const
+AutomationPattern::get_automation_delay (RowIdx rowi, const Evoral::Parameter& param) const
 {
 	return get_automation_delay (rowi, param, get_control_event (rowi, param));
 }
 
 std::pair<int, bool>
-AutomationPattern::get_automation_delay (int rowi, const Evoral::Parameter& param, const Evoral::ControlEvent* ce) const
+AutomationPattern::get_automation_delay (RowIdx rowi, const Evoral::Parameter& param, const Evoral::ControlEvent* ce) const
 {
 	if (ce) {
 		Temporal::timepos_t awhen = ce->when;
@@ -618,13 +618,13 @@ AutomationPattern::get_automation_delay (int rowi, const Evoral::Parameter& para
 int
 AutomationPattern::get_automation_delay (const Evoral::Parameter& param, RowToControlEvents::const_iterator it) const
 {
-	int row_idx = it->first;
+	RowIdx row_idx = it->first;
 	const Evoral::ControlEvent* ce = it->second;
 	return get_automation_delay (row_idx, param, ce).first;
 }
 
 std::vector<int>
-AutomationPattern::get_automation_delay_seq (int rowi, const Evoral::Parameter& param) const
+AutomationPattern::get_automation_delay_seq (RowIdx rowi, const Evoral::Parameter& param) const
 {
 	std::vector<int> delay_seq;
 	RowToControlEventsRange rng = control_events_range (rowi, param);
@@ -635,7 +635,7 @@ AutomationPattern::get_automation_delay_seq (int rowi, const Evoral::Parameter& 
 }
 
 void
-AutomationPattern::set_automation_delay (int delay, int rowi, const Evoral::Parameter& param)
+AutomationPattern::set_automation_delay (int delay, RowIdx rowi, const Evoral::Parameter& param)
 {
 	// Check if within acceptable boundaries
 	if (delay < delay_ticks_min () || delay_ticks_max () < delay) {
@@ -667,7 +667,7 @@ AutomationPattern::set_automation_delay (int delay, int rowi, const Evoral::Para
 Temporal::BBT_Time
 AutomationPattern::get_automation_bbt (const Evoral::Parameter& param, RowToControlEvents::const_iterator it) const
 {
-	int row_idx = it->first;
+	RowIdx row_idx = it->first;
 	int delay = get_automation_delay (param, it);
 	return bbt_at_row (row_idx, delay);
 }
@@ -734,7 +734,7 @@ AutomationPattern::find_next (RowToControlEvents::const_iterator it) const
 }
 
 RowToControlEvents::const_iterator
-AutomationPattern::find_prev (int row, const RowToControlEvents& r2ces) const
+AutomationPattern::find_prev (RowIdx row, const RowToControlEvents& r2ces) const
 {
 	RowToControlEvents::const_reverse_iterator rit =
 		std::reverse_iterator<RowToControlEvents::const_iterator> (r2ces.lower_bound (row));
@@ -743,7 +743,7 @@ AutomationPattern::find_prev (int row, const RowToControlEvents& r2ces) const
 }
 
 RowToControlEvents::const_iterator
-AutomationPattern::find_next (int row, const RowToControlEvents& r2ces) const
+AutomationPattern::find_next (RowIdx row, const RowToControlEvents& r2ces) const
 {
 	RowToControlEvents::const_iterator it = r2ces.upper_bound (row);
 	while (it != r2ces.end () && it->first == row) { ++it; };
@@ -768,20 +768,20 @@ AutomationPattern::prev_next_range (RowToControlEvents::const_iterator it, const
 	if (n_it != row2ces.end ()) {
 		n_row = n_it->first;
 	}
-	p_row = std::min (p_row + 1, it->first);
-	n_row = std::max (n_row - 1, it->first);
+	p_row = std::min (p_row + 1, int (it->first));
+	n_row = std::max (n_row - 1, int (it->first));
 	return std::make_pair (p_row, n_row);
 }
 
 std::pair<int, int>
-AutomationPattern::prev_next_range (int row, const RowToControlEvents& row2ces) const
+AutomationPattern::prev_next_range (RowIdx row, const RowToControlEvents& row2ces) const
 {
 	RowToControlEvents::const_iterator p_it = find_prev (row, row2ces);
 	RowToControlEvents::const_iterator n_it = find_next (row, row2ces);
-	int p_row = p_it != row2ces.end () ? p_it->first : 0;
-	int n_row = n_it != row2ces.end () ? n_it->first : nrows - 1;
-	p_row = std::min (p_row + 1, row);
-	n_row = std::max (n_row - 1, row);
+	int p_row = p_it != row2ces.end () ? int (p_it->first) : 0;
+	int n_row = n_it != row2ces.end () ? int (n_it->first) : nrows - 1;
+	p_row = std::min (p_row + 1, int (row));
+	n_row = std::max (n_row - 1, int (row));
 	return std::make_pair (p_row, n_row);
 }
 

@@ -246,49 +246,49 @@ TrackAllAutomationsPattern::is_empty (const IDParameter& id_param) const
 }
 
 bool
-TrackAllAutomationsPattern::is_displayable (int rowi, const IDParameter& id_param) const
+TrackAllAutomationsPattern::is_displayable (RowIdx rowi, const IDParameter& id_param) const
 {
 	const AutomationPattern* ap = automation_pattern (id_param.first);
 	return ap ? ap->is_displayable (rowi, id_param.second) : false;
 }
 
 size_t
-TrackAllAutomationsPattern::control_events_count (int rowi, const IDParameter& id_param) const
+TrackAllAutomationsPattern::control_events_count (RowIdx rowi, const IDParameter& id_param) const
 {
 	const AutomationPattern* ap = automation_pattern (id_param.first);
 	return ap ? ap->control_events_count (rowi, id_param.second) : 0;
 }
 
 std::vector<Temporal::BBT_Time>
-TrackAllAutomationsPattern::get_automation_bbt_seq (int rowi, const IDParameter& id_param) const
+TrackAllAutomationsPattern::get_automation_bbt_seq (RowIdx rowi, const IDParameter& id_param) const
 {
 	const AutomationPattern* ap = automation_pattern (id_param.first);
 	return ap ? ap->get_automation_bbt_seq (rowi, id_param.second) : std::vector<Temporal::BBT_Time> ();
 }
 
 std::pair<double, bool>
-TrackAllAutomationsPattern::get_automation_value (int rowi, const IDParameter& id_param) const
+TrackAllAutomationsPattern::get_automation_value (RowIdx rowi, const IDParameter& id_param) const
 {
 	const AutomationPattern* ap = automation_pattern (id_param.first);
 	return ap ? ap->get_automation_value (rowi, id_param.second) : std::pair<double, bool> ();
 }
 
 std::vector<double>
-TrackAllAutomationsPattern::get_automation_value_seq (int rowi, const IDParameter& id_param) const
+TrackAllAutomationsPattern::get_automation_value_seq (RowIdx rowi, const IDParameter& id_param) const
 {
 	const AutomationPattern* ap = automation_pattern (id_param.first);
 	return ap ? ap->get_automation_value_seq (rowi, id_param.second) : std::vector<double> ();
 }
 
 double
-TrackAllAutomationsPattern::get_automation_interpolation_value (int rowi, const IDParameter& id_param) const
+TrackAllAutomationsPattern::get_automation_interpolation_value (RowIdx rowi, const IDParameter& id_param) const
 {
 	const AutomationPattern* ap = automation_pattern (id_param.first);
 	return ap ? ap->get_automation_interpolation_value (rowi, id_param.second) : 0.0;
 }
 
 void
-TrackAllAutomationsPattern::set_automation_value (double val, int rowi, const IDParameter& id_param, int delay)
+TrackAllAutomationsPattern::set_automation_value (double val, RowIdx rowi, const IDParameter& id_param, int delay)
 {
 	if (AutomationPattern* ap = automation_pattern (id_param.first)) {
 		ap->set_automation_value (val, rowi, id_param.second, delay);
@@ -296,7 +296,7 @@ TrackAllAutomationsPattern::set_automation_value (double val, int rowi, const ID
 }
 
 void
-TrackAllAutomationsPattern::delete_automation_value (int rowi, const IDParameter& id_param)
+TrackAllAutomationsPattern::delete_automation_value (RowIdx rowi, const IDParameter& id_param)
 {
 	if (AutomationPattern* ap = automation_pattern (id_param.first)) {
 		ap->delete_automation_value (rowi, id_param.second);
@@ -304,21 +304,21 @@ TrackAllAutomationsPattern::delete_automation_value (int rowi, const IDParameter
 }
 
 std::pair<int, bool>
-TrackAllAutomationsPattern::get_automation_delay (int rowi, const IDParameter& id_param) const
+TrackAllAutomationsPattern::get_automation_delay (RowIdx rowi, const IDParameter& id_param) const
 {
 	const AutomationPattern* ap = automation_pattern (id_param.first);
 	return ap ? ap->get_automation_delay (rowi, id_param.second) : std::pair<int, bool> ();
 }
 
 std::vector<int>
-TrackAllAutomationsPattern::get_automation_delay_seq (int rowi, const IDParameter& id_param) const
+TrackAllAutomationsPattern::get_automation_delay_seq (RowIdx rowi, const IDParameter& id_param) const
 {
 	const AutomationPattern* ap = automation_pattern (id_param.first);
 	return ap ? ap->get_automation_delay_seq (rowi, id_param.second) : std::vector<int> ();
 }
 
 void
-TrackAllAutomationsPattern::set_automation_delay (int delay, int rowi, const IDParameter& id_param)
+TrackAllAutomationsPattern::set_automation_delay (int delay, RowIdx rowi, const IDParameter& id_param)
 {
 	if (AutomationPattern* ap = automation_pattern (id_param.first)) {
 		ap->set_automation_delay (delay, rowi, id_param.second);

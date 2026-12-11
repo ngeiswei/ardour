@@ -134,7 +134,7 @@ BasePattern::operator< (const BasePattern& other) const
 }
 
 bool
-BasePattern::row_lt (int row1, int row2) const
+BasePattern::row_lt (RowIdx row1, RowIdx row2) const
 {
 	if (row1 != INVALID_ROW and row2 != INVALID_ROW) {
 		return row1 < row2;
@@ -143,7 +143,7 @@ BasePattern::row_lt (int row1, int row2) const
 }
 
 bool
-BasePattern::row_gte (int row1, int row2) const
+BasePattern::row_gte (RowIdx row1, RowIdx row2) const
 {
 	if (row1 != INVALID_ROW and row2 != INVALID_ROW) {
 		return row1 >= row2;
@@ -152,7 +152,7 @@ BasePattern::row_gte (int row1, int row2) const
 }
 
 void
-BasePattern::repair_ranked_row (int ranked_row[3]) const
+BasePattern::repair_ranked_row (RowIdx ranked_row[3]) const
 {
 	if (ranked_row[1] < 0 && ranked_row[2] >= 0) {
 		ranked_row[1] = ranked_row[2];
@@ -225,31 +225,31 @@ BasePattern::set_row_range ()
 }
 
 Temporal::samplepos_t
-BasePattern::sample_at_row (int rowi, int delay) const
+BasePattern::sample_at_row (RowIdx rowi, int delay) const
 {
 	return Temporal::timepos_t (beats_at_row (rowi, delay)).samples ();
 }
 
 Temporal::Beats
-BasePattern::beats_at_row (int rowi, int delay) const
+BasePattern::beats_at_row (RowIdx rowi, int delay) const
 {
 	return position_row_beats + Temporal::Beats::ticks ((int64_t) rowi * _ticks_per_row + delay);
 }
 
 Temporal::BBT_Time
-BasePattern::bbt_at_row (int rowi, int delay) const
+BasePattern::bbt_at_row (RowIdx rowi, int delay) const
 {
 	Temporal::Beats beats = beats_at_row (rowi, delay);
 	return Temporal::TempoMap::use()->bbt_at (beats);
 }
 
 Temporal::Beats
-BasePattern::region_relative_beats_at_row (int rowi, int delay) const
+BasePattern::region_relative_beats_at_row (RowIdx rowi, int delay) const
 {
 	return beats_at_row (rowi, delay) - position_beats + start_beats;
 }
 
-int
+RowIdx
 BasePattern::row_at_beats (const Temporal::Beats& beats) const
 {
 	if (position_row_beats <= beats and beats <= end_row_beats) {
@@ -258,19 +258,19 @@ BasePattern::row_at_beats (const Temporal::Beats& beats) const
 	return INVALID_ROW;
 }
 
-int
+RowIdx
 BasePattern::row_distance (const Temporal::Beats& from, const Temporal::Beats& to) const
 {
 	return (int) int_div_round ((to - from).to_ticks (), (int64_t) _ticks_per_row);
 }
 
-int
+RowIdx
 BasePattern::row_at_time (Temporal::timepos_t pos) const
 {
 	return row_at_beats (pos.beats ());
 }
 
-int
+RowIdx
 BasePattern::row_at_beats_min_delay (const Temporal::Beats& beats) const
 {
 	if (position_row_beats <= beats and beats <= end_row_beats) {
@@ -282,7 +282,7 @@ BasePattern::row_at_beats_min_delay (const Temporal::Beats& beats) const
 	return INVALID_ROW;
 }
 
-int
+RowIdx
 BasePattern::row_at_beats_max_delay (const Temporal::Beats& beats) const
 {
 	if (position_row_beats <= beats and beats <= end_row_beats) {
@@ -294,19 +294,19 @@ BasePattern::row_at_beats_max_delay (const Temporal::Beats& beats) const
 }
 
 int64_t
-BasePattern::delay_ticks_at_row (const Temporal::Beats& event_time, int rowi) const
+BasePattern::delay_ticks_at_row (const Temporal::Beats& event_time, RowIdx rowi) const
 {
 	return (event_time - beats_at_row (rowi)).to_ticks ();
 }
 
 int64_t
-BasePattern::delay_ticks_at_row (Temporal::samplepos_t sample, int rowi) const
+BasePattern::delay_ticks_at_row (Temporal::samplepos_t sample, RowIdx rowi) const
 {
 	return delay_ticks_at_row (Temporal::timepos_t (sample).beats (), rowi);
 }
 
 int64_t
-BasePattern::region_relative_delay_ticks_at_row (const Temporal::Beats& event_time, int rowi) const
+BasePattern::region_relative_delay_ticks_at_row (const Temporal::Beats& event_time, RowIdx rowi) const
 {
 	return delay_ticks_at_row (event_time + position_beats - start_beats, rowi);
 }
@@ -324,7 +324,7 @@ BasePattern::delay_ticks_max () const
 }
 
 bool
-BasePattern::is_defined (int row_idx) const
+BasePattern::is_defined (RowIdx row_idx) const
 {
 	return enabled && 0 <= row_idx && row_idx < nrows;
 }

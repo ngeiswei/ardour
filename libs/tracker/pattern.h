@@ -67,122 +67,122 @@ public:
 	void update_global_nrows ();  // row_offset, nrows, global_nrows
 
 	// Return true iff the row at mti belongs to a region
-	bool is_region_defined (int rowi, int mti) const;
+	bool is_region_defined (RowIdx rowi, MtiIdx mti) const;
 
 	// Return true iff the row at mti is defined for param
 	// Warning: if param is undefined, then the behavior is unknown
-	bool is_automation_defined (int rowi, int mti, const IDParameter& id_param) const;
+	bool is_automation_defined (RowIdx rowi, MtiIdx mti, const IDParameter& id_param) const;
 
 	// Like beats_at_row but the beats is calculated in reference to the
 	// region's position
-	Temporal::Beats region_relative_beats (int rowi, int mti, int mri, int delay=0) const;
+	Temporal::Beats region_relative_beats (RowIdx rowi, MtiIdx mti, MriIdx mri, int delay=0) const;
 
 	// Like delay_ticks but the event_time is relative to the region position of a given mti
-	int64_t region_relative_delay_ticks (const Temporal::Beats& event_time, int rowi, int mti, int mri) const;
+	int64_t region_relative_delay_ticks (const Temporal::Beats& event_time, RowIdx rowi, MtiIdx mti, MriIdx mri) const;
 
 	// Return an event's delay in a certain row and mti in ticks
-	int64_t delay_ticks (samplepos_t when, int rowi, int mti) const;
+	int64_t delay_ticks (samplepos_t when, RowIdx rowi, MtiIdx mti) const;
 
-	size_t off_notes_count (int rowi, int mti, int mri, int cgi) const;
-	size_t on_notes_count (int rowi, int mti, int mri, int cgi) const;
-	bool is_note_displayable (int rowi, int mti, int mri, int cgi) const;
-	NotePtr off_note (int rowi, int mti, int mri, int cgi) const;
-	NotePtr on_note (int rowi, int mti, int mri, int cgi) const;
-	RowToNotesRange off_notes_range (int rowi, int mti, int mri, int cgi) const;
-	RowToNotesRange on_notes_range (int rowi, int mti, int mri, int cgi) const;
+	size_t off_notes_count (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
+	size_t on_notes_count (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
+	bool is_note_displayable (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
+	NotePtr off_note (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
+	NotePtr on_note (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
+	RowToNotesRange off_notes_range (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
+	RowToNotesRange on_notes_range (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
 
-	bool is_automation_displayable (int rowi, int mti, int mri, const IDParameter& id_param) const;
+	bool is_automation_displayable (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const;
 
-	size_t control_events_count (int rowi, int mti, int mri, const IDParameter& id_param) const;
+	size_t control_events_count (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const;
 
-	NotePtr find_prev_on_note (int rowi, int mti, int mri, int cgi) const;
+	NotePtr find_prev_on_note (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
 
 	// Return the Beats of the next note on (resp. off) or the end of the region
 	// if none
-	Temporal::Beats next_on_note_beats (int rowi, int mti, int mri, int cgi) const;
-	Temporal::Beats next_off_note_beats (int rowi, int mti, int mri, int cgi) const;
+	Temporal::Beats next_on_note_beats (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
+	Temporal::Beats next_off_note_beats (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const;
 
 	// Return the row index relative to the start of pattern at mti.
-	int to_rri (int rowi, int mti) const;
+	RowIdx to_rri (RowIdx rowi, MtiIdx mti) const;
 
 	// Return the row index relative to the region pattern at mri of mti track
-	int to_rrri (int rowi, int mti, int mri) const;
-	int to_rrri (int rowi, int mti) const;
+	RowIdx to_rrri (RowIdx rowi, MtiIdx mti, MriIdx mri) const;
+	RowIdx to_rrri (RowIdx rowi, MtiIdx mti) const;
 
 	// Given the row index, calculate the corresponding midi region index. This
 	// can only work assuming that regions do not overlap in time. If no such
 	// mri is defined, then return -1.
-	int to_mri (int rowi, int mti) const;
+	MriIdx to_mri (RowIdx rowi, MtiIdx mti) const;
 
 	// Insert the automation control associated to param of processor id at mti
 	// (and connect it to the grid for changes)
-	void insert (int mti, const PBD::ID& id, const Evoral::Parameter& param);
-	void insert (int mti, const IDParameter& id_param);
+	void insert (MtiIdx mti, const PBD::ID& id, const Evoral::Parameter& param);
+	void insert (MtiIdx mti, const IDParameter& id_param);
 
 	// Return the midi model at mti and mri
-	MidiModelPtr midi_model (int mti, int mri);
+	MidiModelPtr midi_model (MtiIdx mti, MriIdx mri);
 
 	// Return the midi region at mti and mri
-	MidiRegionPtr midi_region (int mti, int mri);
+	MidiRegionPtr midi_region (MtiIdx mti, MriIdx mri);
 
 	// Return the note pattern at mti and mri.  TODO: maybe return a pointer as
 	// to return 0 if undefined.
-	MidiNotesPattern& midi_notes_pattern (int mti, int mri);
-	const MidiNotesPattern& midi_notes_pattern (int mti, int mri) const;
+	MidiNotesPattern& midi_notes_pattern (MtiIdx mti, MriIdx mri);
+	const MidiNotesPattern& midi_notes_pattern (MtiIdx mti, MriIdx mri) const;
 
 	// Return the midi region pattern at mti and mri.  TODO: maybe return a
 	// pointer as to return 0 if undefined.
-	MidiRegionPattern& midi_region_pattern (int mti, int mri);
-	const MidiRegionPattern& midi_region_pattern (int mti, int mri) const;
+	MidiRegionPattern& midi_region_pattern (MtiIdx mti, MriIdx mri);
+	const MidiRegionPattern& midi_region_pattern (MtiIdx mti, MriIdx mri) const;
 
 	// Apply given command at mti and mri
-	void apply_command (int mti, int mri, ARDOUR::MidiModel::NoteDiffCommand* cmd);
+	void apply_command (MtiIdx mti, MriIdx mri, ARDOUR::MidiModel::NoteDiffCommand* cmd);
 
-	std::string get_name (int mti, const IDParameter& id_param) const;
-	void set_param_enabled (int mti, const IDParameter& id_param, bool enabled);
-	bool is_param_enabled (int mti, const IDParameter& id_param) const;
+	std::string get_name (MtiIdx mti, const IDParameter& id_param) const;
+	void set_param_enabled (MtiIdx mti, const IDParameter& id_param, bool enabled);
+	bool is_param_enabled (MtiIdx mti, const IDParameter& id_param) const;
 
 	// Return whether the given parameter has integer-valued steps.
-	bool is_integer (int mti, int mri, const IDParameter& id_param) const;
+	bool is_integer (MtiIdx mti, MriIdx mri, const IDParameter& id_param) const;
 
 	// Return the set of enabled parameters for the given mti, and possibly mri
 	// in the case of a region.
-	IDParameterSet get_enabled_parameters (int mti, int mri) const;
+	IDParameterSet get_enabled_parameters (MtiIdx mti, MriIdx mri) const;
 
 	// Return the sequence in chronological order of BBTs of each value at the
 	// given location.
-	std::vector<Temporal::BBT_Time> get_automation_bbt_seq (int rowi, int mti, int mri, const IDParameter& id_param) const;
+	std::vector<Temporal::BBT_Time> get_automation_bbt_seq (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const;
 
 	// Return a pair with some automation value at the given location and
 	// whether it is defined or not.  If multiple automation values exist at
 	// this location, then return one of them, not necessarily the ealiest one.
-	std::pair<double, bool> get_automation_value (int rowi, int mti, int mri, const IDParameter& id_param) const;
+	std::pair<double, bool> get_automation_value (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const;
 
 	// Return a sequence in chronological order of automation values at the
 	// given location.
-	std::vector<double> get_automation_value_seq (int rowi, int mti, int mri, const IDParameter& id_param) const;
+	std::vector<double> get_automation_value_seq (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const;
 
 	// Return the automation interpolation value of param at given location
-	double get_automation_interpolation_value (int rowi, int mti, int mri, const IDParameter& id_param) const;
+	double get_automation_interpolation_value (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const;
 
 	// Set the automation value val at rowi, mti and mri for param
-	void set_automation_value (double val, int rowi, int mti, int mri, const IDParameter& id_param, int delay);
+	void set_automation_value (double val, RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param, int delay);
 
 	// Delete automation value at rowi, mti and mri for param.  TODO: what if
 	// there are multiple values?
-	void delete_automation_value (int rowi, int mti, int mri, const IDParameter& id_param);
+	void delete_automation_value (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param);
 
 	// Get a pair with automation delay in tick at rowi of param as first
 	// element and whether it is defined as second element. Return (0, false) if
 	// undefined.
-	std::pair<int, bool> get_automation_delay (int rowi, int mti, int mri, const IDParameter& id_param) const;
+	std::pair<int, bool> get_automation_delay (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const;
 
 	// Get a sequence in chronological order of automation delays in tick at the
 	// given location.
-	std::vector<int> get_automation_delay_seq (int rowi, int mti, int mri, const IDParameter& id_param) const;
+	std::vector<int> get_automation_delay_seq (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const;
 
 	// Set the automation delay in tick at rowi, mri and mri for param
-	void set_automation_delay (int delay, int rowi, int mti, int mri, const IDParameter& id_param);
+	void set_automation_delay (int delay, RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param);
 
 	// Return the track pattern assicuated to track, or 0 if it doesn't exist
 	TrackPattern* find_track_pattern (TrackPtr track);

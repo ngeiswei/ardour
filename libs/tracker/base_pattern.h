@@ -72,11 +72,11 @@ public:
 
 	// Return true if row1 < row2 and both are invalid.  If any is invalid then
 	// return true as well.
-	bool row_lt (int row1, int row2) const;
+	bool row_lt (RowIdx row1, RowIdx row2) const;
 
 	// Return true if row1 >= row2 and both are invalid.  If any is invalid then
 	// return true as well.
-	bool row_gte (int row1, int row2) const;
+	bool row_gte (RowIdx row1, RowIdx row2) const;
 
 	// Repair ranked_row so that all invalid rows appear last, for instance
 	//
@@ -85,7 +85,7 @@ public:
 	// is reordered into
 	//
 	// ranked_row[0] = 8, ranked_row[1] = 9, ranked_row[2] = -1
-	void repair_ranked_row (int ranked_row[3]) const;
+	void repair_ranked_row (RowIdx ranked_row[3]) const;
 
 	// Set refresh (to true by default, which will have the effect of refreshing
 	// how events are mapped to rows).
@@ -122,47 +122,47 @@ public:
 
 	// Return the sample at the corresponding row index and delay in relative
 	// ticks
-	Temporal::samplepos_t sample_at_row (int rowi, int delay=0) const;
+	Temporal::samplepos_t sample_at_row (RowIdx rowi, int delay=0) const;
 
 	// Return the beats at the given row index and delay in relative ticks
-	Temporal::Beats beats_at_row (int rowi, int delay=0) const;
+	Temporal::Beats beats_at_row (RowIdx rowi, int delay=0) const;
 
 	// Return BBT (bar beat tick) at the given row index and delay in relative ticks
-	Temporal::BBT_Time bbt_at_row (int rowi, int delay=0) const;
+	Temporal::BBT_Time bbt_at_row (RowIdx rowi, int delay=0) const;
 
 	// Like beats_at_row but the beats is calculated in reference to the
 	// region's position
-	Temporal::Beats region_relative_beats_at_row (int rowi, int delay=0) const;
+	Temporal::Beats region_relative_beats_at_row (RowIdx rowi, int delay=0) const;
 
 	// Return the nearest row index to the given beats.  If beats is outside
 	// of the pattern beats interval, then return INVALID_ROW.
-	int row_at_beats (const Temporal::Beats& beats) const;
+	RowIdx row_at_beats (const Temporal::Beats& beats) const;
 
 	// Return the nearest row distance between two beats (positive when to
 	// follows from, negative otherwise).
-	int row_distance (const Temporal::Beats& from, const Temporal::Beats& to) const;
+	RowIdx row_distance (const Temporal::Beats& from, const Temporal::Beats& to) const;
 
 	// Like row_at_beats but use timepos_t instead of Beats
-	int row_at_time (Temporal::timepos_t pos) const;
+	RowIdx row_at_time (Temporal::timepos_t pos) const;
 
 	// Return the row index assuming the beats is allowed to have the minimum
 	// negative delay (1 - _ticks_per_row).  If beats is outside of the pattern
 	// beats interval, then return INVALID_ROW.
-	int row_at_beats_min_delay (const Temporal::Beats& beats) const;
+	RowIdx row_at_beats_min_delay (const Temporal::Beats& beats) const;
 
 	// Return the row index assuming the beats is allowed to have the maximum
 	// positive delay (_ticks_per_row - 1).  If beats is outside of the pattern
 	// beats interval, then return INVALID_ROW.
-	int row_at_beats_max_delay (const Temporal::Beats& beats) const;
+	RowIdx row_at_beats_max_delay (const Temporal::Beats& beats) const;
 
 	// Return an event's delay in a certain row in ticks
-	int64_t delay_ticks_at_row (const Temporal::Beats& event_time, int rowi) const;
+	int64_t delay_ticks_at_row (const Temporal::Beats& event_time, RowIdx rowi) const;
 
 	// Like delay_ticks above but uses sample instead of beats
-	int64_t delay_ticks_at_row (Temporal::samplepos_t sample, int rowi) const;
+	int64_t delay_ticks_at_row (Temporal::samplepos_t sample, RowIdx rowi) const;
 
 	// Like delay_ticks but the event_time is relative to the region position
-	int64_t region_relative_delay_ticks_at_row (const Temporal::Beats& event_time, int rowi) const;
+	int64_t region_relative_delay_ticks_at_row (const Temporal::Beats& event_time, RowIdx rowi) const;
 
 	// Return the minimum and maximum number ticks allowed for delay
 	int delay_ticks_min () const;
@@ -170,7 +170,7 @@ public:
 
 	// Return true iff the row index is within the defined range of
 	// rows. Specifially between 0 and nrow - 1
-	virtual bool is_defined (int row_idx) const;
+	virtual bool is_defined (RowIdx row_idx) const;
 
 	// Set the position and extent represented by this pattern.
 	void set_position_etc (Temporal::timepos_t position,

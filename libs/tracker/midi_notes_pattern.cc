@@ -130,7 +130,7 @@ MidiNotesPattern::snapshot_note (NotePtr note) const
 }
 
 bool
-MidiNotesPattern::is_row_displayable (const RowToNotes& on_notes, const RowToNotes& off_notes, int row)
+MidiNotesPattern::is_row_displayable (const RowToNotes& on_notes, const RowToNotes& off_notes, RowIdx row)
 {
 	size_t off_notes_count = off_notes.count (row);
 	size_t on_notes_count = on_notes.count (row);
@@ -144,11 +144,11 @@ MidiNotesPattern::is_row_displayable (const RowToNotes& on_notes, const RowToNot
 void
 MidiNotesPattern::rows_diff (const RowToNotes& l_on, const RowToNotes& l_off,
                              const RowToNotes& r_on, const RowToNotes& r_off,
-                             std::set<int>& rd)
+                             std::set<RowIdx>& rd)
 {
 	// Compare left on notes with right on notes
 	for (RowToNotes::const_iterator it = l_on.begin (); it != l_on.end ();) {
-		int row = it->first;
+		RowIdx row = it->first;
 
 		// First, look at the difference in displayability
 		bool is_cell_displayable = is_row_displayable (l_on, l_off, row);
@@ -177,7 +177,7 @@ MidiNotesPattern::rows_diff (const RowToNotes& l_on, const RowToNotes& l_off,
 
 	// Compare left off notes with right off notes
 	for (RowToNotes::const_iterator it = l_off.begin (); it != l_off.end ();) {
-		int row = it->first;
+		RowIdx row = it->first;
 
 		// First, look at the difference in displayability
 		bool is_cell_displayable = is_row_displayable (l_on, l_off, row);
@@ -213,7 +213,7 @@ MidiNotesPattern::rows_diff (const RowToNotes& l_on, const RowToNotes& l_off,
 }
 
 void
-MidiNotesPattern::rows_diff (int cgi, const MidiNotesPattern& mnp_l, const MidiNotesPattern& mnp_r, std::set<int>& rd)
+MidiNotesPattern::rows_diff (CgiIdx cgi, const MidiNotesPattern& mnp_l, const MidiNotesPattern& mnp_r, std::set<RowIdx>& rd)
 {
 	rows_diff (mnp_l.on_notes[cgi], mnp_l.off_notes[cgi],
 	           mnp_r.on_notes[cgi], mnp_r.off_notes[cgi], rd);
@@ -238,7 +238,7 @@ MidiNotesPattern::phenomenal_diff (const MidiNotesPattern& prev) const
 	assert (on_notes.size () == off_notes.size ());
 	assert (off_notes.size () == prev.off_notes.size ());
 	for (size_t cgi = 0; cgi != on_notes.size (); cgi++) {
-		std::set<int> rows;
+		std::set<RowIdx> rows;
 		rows_diff (cgi, *this, prev, rows);
 		rows_diff (cgi, prev, *this, rows);
 		if (!rows.empty ()) {
@@ -307,7 +307,7 @@ MidiNotesPattern::update_track_to_notes ()
 	     it != strict_notes.end (); ++it) {
 
 		std::map<Evoral::event_id_t, int>::const_iterator id_cgi_it = id_to_cgi.find ((*it)->id ());
-		int cgi = id_cgi_it == id_to_cgi.end () ? INVALID_CGI : id_cgi_it->second;
+		CgiIdx cgi = id_cgi_it == id_to_cgi.end () ? INVALID_CGI : id_cgi_it->second;
 		int freetrack = -1;		// index of the first free track
 		if (-1 < cgi) {
 			// The note is already in track_to_notes, remove it and check if it
@@ -364,13 +364,13 @@ MidiNotesPattern::update_row_to_notes ()
 	_off_beats_to_row.resize (ntracks);
 
 	// Fill on_notes and off_notes
-	for (uint16_t cgi = 0; cgi < nreqtracks; ++cgi) {
+	for (CgiIdx cgi = 0; cgi < nreqtracks; ++cgi) {
 		update_row_to_notes_at_track (cgi);
 	}
 }
 
 void
-MidiNotesPattern::update_row_to_notes_at_track (uint16_t cgi)
+MidiNotesPattern::update_row_to_notes_at_track (CgiIdx cgi)
 {
 	bool prev_off_meets_on = false;
 	NotePtr prev_off_note = nullptr;
@@ -389,7 +389,7 @@ MidiNotesPattern::update_row_to_notes_at_track (uint16_t cgi)
 		if (note_ends_within_region (note)) {
 			prev_off_meets_on = is_valid (cgi, inote) ? TrackerUtils::off_meets_on (note, *inote) : false;
 			if (not prev_off_meets_on) {
-				int off_row = std::max (find_nearest_off_row (cgi, prev_inote), on_row);
+				int off_row = std::max (int (find_nearest_off_row (cgi, prev_inote)), on_row);
 				insert_off_note (cgi, off_row, note);
 			}
 		}
@@ -403,19 +403,19 @@ MidiNotesPattern::note_ends_within_region (NotePtr note) const
 }
 
 bool
-MidiNotesPattern::is_valid (uint16_t cgi, MidiModel::Notes::iterator inote) const
+MidiNotesPattern::is_valid (CgiIdx cgi, MidiModel::Notes::iterator inote) const
 {
 	return inote != track_to_notes[cgi].end ();
 }
 
 MidiModel::Notes::iterator
-MidiNotesPattern::next_inote (uint16_t cgi, MidiModel::Notes::iterator inote) const
+MidiNotesPattern::next_inote (CgiIdx cgi, MidiModel::Notes::iterator inote) const
 {
 	return is_valid(cgi, inote) ? std::next(inote) : inote;
 }
 
 bool
-MidiNotesPattern::on_row_gte (uint16_t cgi, MidiModel::Notes::iterator inote, int row) const
+MidiNotesPattern::on_row_gte (CgiIdx cgi, MidiModel::Notes::iterator inote, RowIdx row) const
 {
 	if (is_valid (cgi, inote)) {
 		auto it = _on_note_to_row[cgi].find (*inote);
@@ -428,8 +428,8 @@ MidiNotesPattern::on_row_gte (uint16_t cgi, MidiModel::Notes::iterator inote, in
 	return false;
 }
 
-int
-MidiNotesPattern::row_at_note_time (uint16_t cgi, MidiModel::Notes::iterator inote, bool on, RowSelector sel) const
+RowIdx
+MidiNotesPattern::row_at_note_time (CgiIdx cgi, MidiModel::Notes::iterator inote, bool on, RowSelector sel) const
 {
 	if (!is_valid (cgi, inote)) {
 		return INVALID_ROW;
@@ -438,7 +438,7 @@ MidiNotesPattern::row_at_note_time (uint16_t cgi, MidiModel::Notes::iterator ino
 	const Temporal::Beats when = on ? (*inote)->time () : (*inote)->end_time ();
 	const Temporal::Beats beats = _midi_region->source_beats_to_absolute_beats (when);
 
-	int row;
+	RowIdx row;
 	switch (sel) {
 	case RowSelector::CENTERED: row = row_at_beats (beats); break;
 	case RowSelector::PREVIOUS: row = row_at_beats_max_delay (beats); break;
@@ -446,47 +446,47 @@ MidiNotesPattern::row_at_note_time (uint16_t cgi, MidiModel::Notes::iterator ino
 	default:                    return INVALID_ROW;
 	}
 
-	return on ? row : (on_row_gte (cgi, inote, row) ? row : INVALID_ROW);
+	return on ? row : (on_row_gte (cgi, inote, row) ? row : invalid_row);
 }
 
-int
-MidiNotesPattern::centered_on_row (uint16_t cgi, MidiModel::Notes::iterator inote) const
+RowIdx
+MidiNotesPattern::centered_on_row (CgiIdx cgi, MidiModel::Notes::iterator inote) const
 {
 	return row_at_note_time (cgi, inote, true, RowSelector::CENTERED);
 }
 
-int
-MidiNotesPattern::centered_off_row (uint16_t cgi, MidiModel::Notes::iterator inote) const
+RowIdx
+MidiNotesPattern::centered_off_row (CgiIdx cgi, MidiModel::Notes::iterator inote) const
 {
 	return row_at_note_time (cgi, inote, false, RowSelector::CENTERED);
 }
 
-int
-MidiNotesPattern::previous_on_row (uint16_t cgi, MidiModel::Notes::iterator inote) const
+RowIdx
+MidiNotesPattern::previous_on_row (CgiIdx cgi, MidiModel::Notes::iterator inote) const
 {
 	return row_at_note_time (cgi, inote, true, RowSelector::PREVIOUS);
 }
 
-int
-MidiNotesPattern::previous_off_row (uint16_t cgi, MidiModel::Notes::iterator inote) const
+RowIdx
+MidiNotesPattern::previous_off_row (CgiIdx cgi, MidiModel::Notes::iterator inote) const
 {
 	return row_at_note_time (cgi, inote, false, RowSelector::PREVIOUS);
 }
 
-int
-MidiNotesPattern::next_on_row (uint16_t cgi, MidiModel::Notes::iterator inote) const
+RowIdx
+MidiNotesPattern::next_on_row (CgiIdx cgi, MidiModel::Notes::iterator inote) const
 {
 	return row_at_note_time (cgi, inote, true, RowSelector::NEXT);
 }
 
-int
-MidiNotesPattern::next_off_row (uint16_t cgi, MidiModel::Notes::iterator inote) const
+RowIdx
+MidiNotesPattern::next_off_row (CgiIdx cgi, MidiModel::Notes::iterator inote) const
 {
 	return row_at_note_time (cgi, inote, false, RowSelector::NEXT);
 }
 
 bool
-MidiNotesPattern::is_on_row_available (uint16_t cgi, int row, MidiModel::Notes::iterator inote) const
+MidiNotesPattern::is_on_row_available (CgiIdx cgi, RowIdx row, MidiModel::Notes::iterator inote) const
 {
 	// Get off and on note counts at row
 	size_t on_count_at_row = on_notes[cgi].count (row);
@@ -511,7 +511,7 @@ MidiNotesPattern::is_on_row_available (uint16_t cgi, int row, MidiModel::Notes::
 }
 
 bool
-MidiNotesPattern::is_off_row_available (uint16_t cgi, int row, MidiModel::Notes::iterator inote) const
+MidiNotesPattern::is_off_row_available (CgiIdx cgi, RowIdx row, MidiModel::Notes::iterator inote) const
 {
 	// Get on note counts at row
 	size_t on_count_at_row = on_notes[cgi].count (row);
@@ -532,14 +532,14 @@ MidiNotesPattern::is_off_row_available (uint16_t cgi, int row, MidiModel::Notes:
 	return is_available;
 }
 
-int
-MidiNotesPattern::ranked_row_suggestion (int cent_row, int prev_row, int next_row, int prev_note_row, int rank) const
+RowIdx
+MidiNotesPattern::ranked_row_suggestion (RowIdx cent_row, RowIdx prev_row, RowIdx next_row, RowIdx prev_note_row, int rank) const
 {
 	// Default ranking
-	int ranked_row[3];
+	RowIdx ranked_row[3];
 	ranked_row[0] = cent_row;
-	ranked_row[1] = prev_row < cent_row ? prev_row : INVALID_ROW;
-	ranked_row[2] = cent_row < next_row ? next_row : INVALID_ROW;
+	ranked_row[1] = prev_row < cent_row ? prev_row : invalid_row;
+	ranked_row[2] = cent_row < next_row ? next_row : invalid_row;
 	// Overwrite ranking according to the row the note used to belong to
 	if (prev_note_row == prev_row && prev_row < cent_row) {
 		ranked_row[0] = prev_row;
@@ -547,22 +547,22 @@ MidiNotesPattern::ranked_row_suggestion (int cent_row, int prev_row, int next_ro
 	} else if (prev_note_row == next_row && cent_row < next_row) {
 		ranked_row[0] = next_row;
 		ranked_row[1] = cent_row;
-		ranked_row[2] = prev_row < cent_row ? prev_row : INVALID_ROW;
+		ranked_row[2] = prev_row < cent_row ? prev_row : invalid_row;
 	}
 	// Select row according to its ranking
 	repair_ranked_row (ranked_row);
-	return rank < 3 ? ranked_row[rank] : INVALID_ROW;
+	return rank < 3 ? ranked_row[rank] : invalid_row;
 }
 
-int
-MidiNotesPattern::on_row_suggestion (uint16_t cgi, MidiModel::Notes::iterator inote, int rank) const
+RowIdx
+MidiNotesPattern::on_row_suggestion (CgiIdx cgi, MidiModel::Notes::iterator inote, int rank) const
 {
 	if (!is_valid (cgi, inote)) {
 		return INVALID_ROW;
 	}
 
 	// Row the note used to belong to, if any
-	int prev_note_row = INVALID_ROW;
+	RowIdx prev_note_row = INVALID_ROW;
 	if (cgi < _prev_on_note_to_row.size ()) {
 		NoteToRow::const_iterator it = _prev_on_note_to_row[cgi].find (*inote);
 		if (it != _prev_on_note_to_row[cgi].end ()) {
@@ -573,15 +573,15 @@ MidiNotesPattern::on_row_suggestion (uint16_t cgi, MidiModel::Notes::iterator in
 	return ranked_row_suggestion (centered_on_row (cgi, inote), previous_on_row (cgi, inote), next_on_row (cgi, inote), prev_note_row, rank);
 }
 
-int
-MidiNotesPattern::off_row_suggestion (uint16_t cgi, MidiModel::Notes::iterator inote, int rank) const
+RowIdx
+MidiNotesPattern::off_row_suggestion (CgiIdx cgi, MidiModel::Notes::iterator inote, int rank) const
 {
 	if (!is_valid (cgi, inote)) {
 		return INVALID_ROW;
 	}
 
 	// Row the off note used to belong to, if any
-	int prev_note_row = INVALID_ROW;
+	RowIdx prev_note_row = INVALID_ROW;
 	if (cgi < _prev_off_beats_to_row.size ()) {
 		BeatsToRow::const_iterator it = _prev_off_beats_to_row[cgi].find ((*inote)->end_time ());
 		if (it != _prev_off_beats_to_row[cgi].end ()) {
@@ -592,11 +592,11 @@ MidiNotesPattern::off_row_suggestion (uint16_t cgi, MidiModel::Notes::iterator i
 	return ranked_row_suggestion (centered_off_row (cgi, inote), previous_off_row (cgi, inote), next_off_row (cgi, inote), prev_note_row, rank);
 }
 
-int
-MidiNotesPattern::find_nearest_on_row (uint16_t cgi, MidiModel::Notes::iterator inote) const
+RowIdx
+MidiNotesPattern::find_nearest_on_row (CgiIdx cgi, MidiModel::Notes::iterator inote) const
 {
 	int rank = 0;
-	int row = on_row_suggestion (cgi, inote, rank);
+	RowIdx row = on_row_suggestion (cgi, inote, rank);
 	int default_row = row;
 	do {
 		if (is_on_row_available (cgi, row, inote)) {
@@ -608,11 +608,11 @@ MidiNotesPattern::find_nearest_on_row (uint16_t cgi, MidiModel::Notes::iterator 
 	return default_row;
 }
 
-int
-MidiNotesPattern::find_nearest_off_row (uint16_t cgi, MidiModel::Notes::iterator inote) const
+RowIdx
+MidiNotesPattern::find_nearest_off_row (CgiIdx cgi, MidiModel::Notes::iterator inote) const
 {
 	int rank = 0;
-	int row = off_row_suggestion (cgi, inote, rank);
+	RowIdx row = off_row_suggestion (cgi, inote, rank);
 	int default_row = row;
 	do {
 		if (is_off_row_available (cgi, row, inote)) {
@@ -647,7 +647,7 @@ MidiNotesPattern::dec_ntracks ()
 }
 
 NotePtr
-MidiNotesPattern::find_prev_note (const RowToNotes& r2n, int row) const
+MidiNotesPattern::find_prev_note (const RowToNotes& r2n, RowIdx row) const
 {
 	RowToNotes::const_reverse_iterator rit =
 		std::reverse_iterator<RowToNotes::const_iterator> (r2n.lower_bound (row));
@@ -656,7 +656,7 @@ MidiNotesPattern::find_prev_note (const RowToNotes& r2n, int row) const
 }
 
 NotePtr
-MidiNotesPattern::find_next_note (const RowToNotes& r2n, int row) const
+MidiNotesPattern::find_next_note (const RowToNotes& r2n, RowIdx row) const
 {
 	RowToNotes::const_iterator it = r2n.upper_bound (row);
 	while (it != r2n.end () && it->first == row) { ++it; };
@@ -664,45 +664,45 @@ MidiNotesPattern::find_next_note (const RowToNotes& r2n, int row) const
 }
 
 NotePtr
-MidiNotesPattern::find_prev_on (int row, int cgi) const
+MidiNotesPattern::find_prev_on (RowIdx row, CgiIdx cgi) const
 {
 	return find_prev_note (on_notes[cgi], row);
 }
 
 NotePtr
-MidiNotesPattern::find_next_on (int row, int cgi) const
+MidiNotesPattern::find_next_on (RowIdx row, CgiIdx cgi) const
 {
 	return find_next_note (on_notes[cgi], row);
 }
 
 NotePtr
-MidiNotesPattern::find_next_off (int row, int cgi) const
+MidiNotesPattern::find_next_off (RowIdx row, CgiIdx cgi) const
 {
 	return find_next_note (off_notes[cgi], row);
 }
 
 Temporal::Beats
-MidiNotesPattern::next_on_beats (int row, int cgi) const
+MidiNotesPattern::next_on_beats (RowIdx row, CgiIdx cgi) const
 {
 	NotePtr next_note = find_next_on (row, cgi);
 	return next_note ? next_note->time () : end_beats;
 }
 
 Temporal::Beats
-MidiNotesPattern::next_off_beats (int row, int cgi) const
+MidiNotesPattern::next_off_beats (RowIdx row, CgiIdx cgi) const
 {
 	NotePtr next_note = find_next_off (row, cgi);
 	return next_note ? next_note->end_time () : end_beats;
 }
 
 bool
-MidiNotesPattern::is_displayable (int row, int cgi) const
+MidiNotesPattern::is_displayable (RowIdx row, CgiIdx cgi) const
 {
 	return is_row_displayable (on_notes[cgi], off_notes[cgi], row);
 }
 
 void
-MidiNotesPattern::add (int cgi, NotePtr note)
+MidiNotesPattern::add (CgiIdx cgi, NotePtr note)
 {
 	// Resize track_to_notes if necessary
 	if (nreqtracks <= cgi) {
@@ -806,19 +806,19 @@ MidiNotesPattern::find_eq_id (NotePtr note) const
 }
 
 MidiModel::Notes::const_iterator
-MidiNotesPattern::find_eq_id (int cgi, NotePtr note) const
+MidiNotesPattern::find_eq_id (CgiIdx cgi, NotePtr note) const
 {
 	return find_eq_id (track_to_notes[cgi], note);
 }
 
 MidiModel::Notes::iterator
-MidiNotesPattern::find_eq_id (int cgi, NotePtr note)
+MidiNotesPattern::find_eq_id (CgiIdx cgi, NotePtr note)
 {
 	return find_eq_id (track_to_notes[cgi], note);
 }
 
 void
-MidiNotesPattern::erase_eq_id (int cgi, NotePtr note)
+MidiNotesPattern::erase_eq_id (CgiIdx cgi, NotePtr note)
 {
 	erase_eq_id (track_to_notes[cgi], note);
 }
@@ -830,21 +830,21 @@ MidiNotesPattern::erase_eq_id (MidiModel::Notes& notes, NotePtr note)
 }
 
 void
-MidiNotesPattern::insert_on_note (int cgi, int row, NotePtr on_note)
+MidiNotesPattern::insert_on_note (CgiIdx cgi, RowIdx row, NotePtr on_note)
 {
 	on_notes[cgi].insert (RowToNotes::value_type (row, on_note));
 	_on_note_to_row[cgi][on_note] = row;
 }
 
 void
-MidiNotesPattern::insert_off_note (int cgi, int row, NotePtr off_note)
+MidiNotesPattern::insert_off_note (CgiIdx cgi, RowIdx row, NotePtr off_note)
 {
 	off_notes[cgi].insert (RowToNotes::value_type (row, off_note));
 	_off_beats_to_row[cgi][off_note->end_time()] = row;
 }
 
 bool
-MidiNotesPattern::is_free (int cgi, NotePtr note) const
+MidiNotesPattern::is_free (CgiIdx cgi, NotePtr note) const
 {
 	const MidiModel::Notes& notes = track_to_notes[cgi];
 	MidiModel::Notes::iterator it = notes.begin ();

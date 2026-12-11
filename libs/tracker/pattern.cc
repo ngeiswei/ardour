@@ -252,38 +252,38 @@ Pattern::update_global_nrows ()
 }
 
 bool
-Pattern::is_region_defined (int rowi, int mti) const
+Pattern::is_region_defined (RowIdx rowi, MtiIdx mti) const
 {
 	return tps[mti]->is_region_defined (to_rri (rowi, mti));
 }
 
 bool
-Pattern::is_automation_defined (int rowi, int mti, const IDParameter& id_param) const
+Pattern::is_automation_defined (RowIdx rowi, MtiIdx mti, const IDParameter& id_param) const
 {
 	const Evoral::Parameter& param = id_param.second;
 	return TrackerUtils::is_region_automation (param) ? is_region_defined (rowi, mti) : tps[mti]->is_defined (to_rri (rowi, mti));
 }
 
 Temporal::Beats
-Pattern::region_relative_beats (int rowi, int mti, int mri, int delay) const
+Pattern::region_relative_beats (RowIdx rowi, MtiIdx mti, MriIdx mri, int delay) const
 {
 	return tps[mti]->region_relative_beats (to_rri (rowi, mti), mri, delay);
 }
 
 int64_t
-Pattern::region_relative_delay_ticks (const Temporal::Beats& event_time, int rowi, int mti, int mri) const
+Pattern::region_relative_delay_ticks (const Temporal::Beats& event_time, RowIdx rowi, MtiIdx mti, MriIdx mri) const
 {
 	return tps[mti]->region_relative_delay_ticks (event_time, to_rri (rowi, mti), mri);
 }
 
 int64_t
-Pattern::delay_ticks (samplepos_t when, int rowi, int mti) const
+Pattern::delay_ticks (samplepos_t when, RowIdx rowi, MtiIdx mti) const
 {
 	return tps[mti]->delay_ticks_at_row (when, to_rri (rowi, mti));
 }
 
 size_t
-Pattern::off_notes_count (int rowi, int mti, int mri, int cgi) const
+Pattern::off_notes_count (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	if (rowi < 0 or mti < 0 or mri < 0 or cgi < 0)
 		return 0;
@@ -293,7 +293,7 @@ Pattern::off_notes_count (int rowi, int mti, int mri, int cgi) const
 }
 
 size_t
-Pattern::on_notes_count (int rowi, int mti, int mri, int cgi) const
+Pattern::on_notes_count (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	if (rowi < 0 or mti < 0 or mri < 0 or cgi < 0)
 		return 0;
@@ -303,7 +303,7 @@ Pattern::on_notes_count (int rowi, int mti, int mri, int cgi) const
 }
 
 bool
-Pattern::is_note_displayable (int rowi, int mti, int mri, int cgi) const
+Pattern::is_note_displayable (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	if (rowi < 0 or mti < 0 or mri < 0 or cgi < 0)
 		return 0;
@@ -313,7 +313,7 @@ Pattern::is_note_displayable (int rowi, int mti, int mri, int cgi) const
 }
 
 NotePtr
-Pattern::off_note (int rowi, int mti, int mri, int cgi) const
+Pattern::off_note (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	if (mti < 0 || (int)tps.size () <= mti)
 		return nullptr;
@@ -332,7 +332,7 @@ Pattern::off_note (int rowi, int mti, int mri, int cgi) const
 }
 
 NotePtr
-Pattern::on_note (int rowi, int mti, int mri, int cgi) const
+Pattern::on_note (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	if (mti < 0 || (int)tps.size () <= mti)
 		return nullptr;
@@ -351,7 +351,7 @@ Pattern::on_note (int rowi, int mti, int mri, int cgi) const
 }
 
 RowToNotesRange
-Pattern::off_notes_range (int row_idx, int mti, int mri, int cgi) const
+Pattern::off_notes_range (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	if (mti < 0 || (int)tps.size () <= mti)
 		return RowToNotesRange ();
@@ -366,7 +366,7 @@ Pattern::off_notes_range (int row_idx, int mti, int mri, int cgi) const
 }
 
 RowToNotesRange
-Pattern::on_notes_range (int row_idx, int mti, int mri, int cgi) const
+Pattern::on_notes_range (RowIdx row_idx, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	if (mti < 0 || (int)tps.size () <= mti)
 		return RowToNotesRange ();
@@ -381,110 +381,110 @@ Pattern::on_notes_range (int row_idx, int mti, int mri, int cgi) const
 }
 
 bool
-Pattern::is_automation_displayable (int rowi, int mti, int mri, const IDParameter& id_param) const
+Pattern::is_automation_displayable (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const
 {
 	return tps[mti]->is_automation_displayable (to_rri (rowi, mti), mri, id_param);
 }
 
 size_t
-Pattern::control_events_count (int rowi, int mti, int mri, const IDParameter& id_param) const
+Pattern::control_events_count (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const
 {
 	return tps[mti]->control_events_count (to_rri (rowi, mti), mri, id_param);
 }
 
 NotePtr
-Pattern::find_prev_on_note (int rowi, int mti, int mri, int cgi) const
+Pattern::find_prev_on_note (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	return midi_region_pattern (mti, mri).mnp.find_prev_on (to_rrri (rowi, mti, mri), cgi);
 }
 
 Temporal::Beats
-Pattern::next_on_note_beats (int rowi, int mti, int mri, int cgi) const
+Pattern::next_on_note_beats (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	return midi_region_pattern (mti, mri).mnp.next_on_beats (to_rrri (rowi, mti, mri), cgi);
 }
 
 Temporal::Beats
-Pattern::next_off_note_beats (int rowi, int mti, int mri, int cgi) const
+Pattern::next_off_note_beats (RowIdx rowi, MtiIdx mti, MriIdx mri, CgiIdx cgi) const
 {
 	return midi_region_pattern (mti, mri).mnp.next_off_beats (to_rrri (rowi, mti, mri), cgi);
 }
 
-int
-Pattern::to_rri (int rowi, int mti) const
+RowIdx
+Pattern::to_rri (RowIdx rowi, MtiIdx mti) const
 {
 	return rowi - row_offset[mti];
 }
 
-int
-Pattern::to_rrri (int rowi, int mti, int mri) const
+RowIdx
+Pattern::to_rrri (RowIdx rowi, MtiIdx mti, MriIdx mri) const
 {
 	return tps[mti]->to_rrri (to_rri (rowi, mti), mri);
 }
 
-int
-Pattern::to_rrri (int rowi, int mti) const
+RowIdx
+Pattern::to_rrri (RowIdx rowi, MtiIdx mti) const
 {
 	return tps[mti]->to_rrri (to_rri (rowi, mti));
 }
 
-int
-Pattern::to_mri (int rowi, int mti) const
+MriIdx
+Pattern::to_mri (RowIdx rowi, MtiIdx mti) const
 {
 	return tps[mti]->to_mri (to_rri (rowi, mti));
 }
 
 void
-Pattern::insert (int mti, const PBD::ID& id, const Evoral::Parameter& param)
+Pattern::insert (MtiIdx mti, const PBD::ID& id, const Evoral::Parameter& param)
 {
 	const IDParameter id_param(id, param);
 	insert (mti, id_param);
 }
 
 void
-Pattern::insert (int mti, const IDParameter& id_param)
+Pattern::insert (MtiIdx mti, const IDParameter& id_param)
 {
 	tps[mti]->insert (id_param);
 }
 
 MidiModelPtr
-Pattern::midi_model (int mti, int mri)
+Pattern::midi_model (MtiIdx mti, MriIdx mri)
 {
 	return midi_region_pattern (mti, mri).midi_model;
 }
 
 MidiRegionPtr
-Pattern::midi_region (int mti, int mri)
+Pattern::midi_region (MtiIdx mti, MriIdx mri)
 {
 	return midi_region_pattern (mti, mri).midi_region;
 }
 
 MidiNotesPattern&
-Pattern::midi_notes_pattern (int mti, int mri)
+Pattern::midi_notes_pattern (MtiIdx mti, MriIdx mri)
 {
 	return midi_region_pattern (mti, mri).mnp;
 }
 
 const MidiNotesPattern&
-Pattern::midi_notes_pattern (int mti, int mri) const
+Pattern::midi_notes_pattern (MtiIdx mti, MriIdx mri) const
 {
 	return midi_region_pattern (mti, mri).mnp;
 }
 
 MidiRegionPattern&
-Pattern::midi_region_pattern (int mti, int mri)
+Pattern::midi_region_pattern (MtiIdx mti, MriIdx mri)
 {
 	return *tps[mti]->midi_track_pattern ()->mrps[mri];
 }
 
 const MidiRegionPattern&
-Pattern::midi_region_pattern (int mti, int mri) const
+Pattern::midi_region_pattern (MtiIdx mti, MriIdx mri) const
 {
 	return *tps[mti]->midi_track_pattern ()->mrps[mri];
 }
 
 void
-Pattern::apply_command (int mti, int mri, ARDOUR::MidiModel::NoteDiffCommand* cmd)
+Pattern::apply_command (MtiIdx mti, MriIdx mri, ARDOUR::MidiModel::NoteDiffCommand* cmd)
 {
 	if (!cmd) {
 		return;
@@ -507,85 +507,85 @@ Pattern::apply_command (int mti, int mri, ARDOUR::MidiModel::NoteDiffCommand* cm
 }
 
 std::string
-Pattern::get_name (int mti, const IDParameter& id_param) const
+Pattern::get_name (MtiIdx mti, const IDParameter& id_param) const
 {
 	return tps[mti]->get_name (id_param);
 }
 
 void
-Pattern::set_param_enabled (int mti, const IDParameter& id_param, bool enabled)
+Pattern::set_param_enabled (MtiIdx mti, const IDParameter& id_param, bool enabled)
 {
 	tps[mti]->set_param_enabled (id_param, enabled);
 }
 
 bool
-Pattern::is_param_enabled (int mti, const IDParameter& id_param) const
+Pattern::is_param_enabled (MtiIdx mti, const IDParameter& id_param) const
 {
 	return tps[mti]->is_param_enabled (id_param);
 }
 
 bool
-Pattern::is_integer (int mti, int mri, const IDParameter& id_param) const
+Pattern::is_integer (MtiIdx mti, MriIdx mri, const IDParameter& id_param) const
 {
 	return tps[mti]->is_integer (mri, id_param);
 }
 
 IDParameterSet
-Pattern::get_enabled_parameters (int mti, int mri) const
+Pattern::get_enabled_parameters (MtiIdx mti, MriIdx mri) const
 {
 	return tps[mti]->get_enabled_parameters (mri);
 }
 
 std::vector<Temporal::BBT_Time>
-Pattern::get_automation_bbt_seq (int rowi, int mti, int mri, const IDParameter& id_param) const
+Pattern::get_automation_bbt_seq (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const
 {
 	return tps[mti]->get_automation_bbt_seq (to_rri (rowi, mti), mri, id_param);
 }
 
 std::pair<double, bool>
-Pattern::get_automation_value (int rowi, int mti, int mri, const IDParameter& id_param) const
+Pattern::get_automation_value (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const
 {
 	return tps[mti]->get_automation_value (to_rri (rowi, mti), mri, id_param);
 }
 
 std::vector<double>
-Pattern::get_automation_value_seq (int rowi, int mti, int mri, const IDParameter& id_param) const
+Pattern::get_automation_value_seq (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const
 {
 	return tps[mti]->get_automation_value_seq (to_rri (rowi, mti), mri, id_param);
 }
 
 double
-Pattern::get_automation_interpolation_value (int rowi, int mti, int mri, const IDParameter& id_param) const
+Pattern::get_automation_interpolation_value (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const
 {
 	return tps[mti]->get_automation_interpolation_value (to_rri (rowi, mti), mri, id_param);
 }
 
 void
-Pattern::set_automation_value (double val, int rowi, int mti, int mri, const IDParameter& id_param, int delay)
+Pattern::set_automation_value (double val, RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param, int delay)
 {
 	return tps[mti]->set_automation_value (val, to_rri (rowi, mti), mri, id_param, delay);
 }
 
 void
-Pattern::delete_automation_value (int rowi, int mti, int mri, const IDParameter& id_param)
+Pattern::delete_automation_value (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param)
 {
 	return tps[mti]->delete_automation_value (to_rri (rowi, mti), mri, id_param);
 }
 
 std::pair<int, bool>
-Pattern::get_automation_delay (int rowi, int mti, int mri, const IDParameter& id_param) const
+Pattern::get_automation_delay (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const
 {
 	return tps[mti]->get_automation_delay (to_rri (rowi, mti), mri, id_param);
 }
 
 std::vector<int>
-Pattern::get_automation_delay_seq (int rowi, int mti, int mri, const IDParameter& id_param) const
+Pattern::get_automation_delay_seq (RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param) const
 {
 	return tps[mti]->get_automation_delay_seq (to_rri (rowi, mti), mri, id_param);
 }
 
 void
-Pattern::set_automation_delay (int delay, int rowi, int mti, int mri, const IDParameter& id_param)
+Pattern::set_automation_delay (int delay, RowIdx rowi, MtiIdx mti, MriIdx mri, const IDParameter& id_param)
 {
 	return tps[mti]->set_automation_delay (delay, to_rri (rowi, mti), mri, id_param);
 }

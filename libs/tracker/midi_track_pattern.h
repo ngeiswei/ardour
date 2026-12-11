@@ -57,7 +57,7 @@ public:
 
 	void set_param_enabled (const IDParameter& id_param, bool enabled);
 	bool is_param_enabled (const IDParameter& id_param) const;
-	IDParameterSet get_enabled_parameters (int mri) const;
+	IDParameterSet get_enabled_parameters (MriIdx mri) const;
 
 	// Enable/disable all tracks
 	void enable ();
@@ -89,20 +89,20 @@ public:
 
 	// Return true iff the row is defined, that is if such a row points to an
 	// existing region.
-	bool is_region_defined (int rowi) const;
+	bool is_region_defined (RowIdx rowi) const;
 
 	// Return the row index relative to the start of the midi region pattern at
 	// region index mri.
-	int to_rrri (int rowi, int mri) const;
+	RowIdx to_rrri (RowIdx rowi, MriIdx mri) const;
 
 	// Return the row index relative to the start of the midi region pattern
 	// pattern at region placed at index rowi.
-	int to_rrri (int rowi) const;
+	RowIdx to_rrri (RowIdx rowi) const;
 
 	// Given the row index, calculate the corresponding midi region index. This
 	// can only work assuming that regions do not overlap in time. If no such
 	// mri is defined, then return -1.
-	int to_mri (int rowi) const;
+	MriIdx to_mri (RowIdx rowi) const;
 
 	// Number of note tracks
 	uint16_t get_ntracks () const;
@@ -124,50 +124,50 @@ public:
 
 	// Return the sequence in chronological order of BBTs of each value of the
 	// given automation at the given row and mri.
-	std::vector<Temporal::BBT_Time> get_automation_bbt_seq (int rowi, int mri, const IDParameter& id_param) const;
+	std::vector<Temporal::BBT_Time> get_automation_bbt_seq (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const;
 
 	// Return a pair with the automation value and whether it is defined or not
-	std::pair<double, bool> get_automation_value (int rowi, int mri, const IDParameter& id_param) const;
+	std::pair<double, bool> get_automation_value (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const;
 
 	// Return the sequence in chronological order of automation values at the
 	// given row and mri.
-	std::vector<double> get_automation_value_seq (int rowi, int mri, const IDParameter& id_param) const;
+	std::vector<double> get_automation_value_seq (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const;
 
 	// Return the automation interpolation value of param at given location
-	double get_automation_interpolation_value (int rowi, int mri, const IDParameter& id_param) const;
+	double get_automation_interpolation_value (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const;
 
 	// Set the automation value val at rowi and mri for param
-	void set_automation_value (double val, int rowi, int mri, const IDParameter& id_param, int delay);
+	void set_automation_value (double val, RowIdx rowi, MriIdx mri, const IDParameter& id_param, int delay);
 
 	// Delete automation value at rowi and mri for param
-	void delete_automation_value (int rowi, int mri, const IDParameter& id_param);
+	void delete_automation_value (RowIdx rowi, MriIdx mri, const IDParameter& id_param);
 
 	// Return pair with automation delay in tick at rowi of param as first
 	// element and whether it is defined as second element. Return (0, false) if
 	// undefined.
-	std::pair<int, bool> get_automation_delay (int rowi, int mri, const IDParameter& id_param) const;
+	std::pair<int, bool> get_automation_delay (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const;
 
 	// Get a sequence in chronological order of automation delays in tick at the
 	// given row amd mri.
-	std::vector<int> get_automation_delay_seq (int rowi, int mri, const IDParameter& id_param) const;
+	std::vector<int> get_automation_delay_seq (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const;
 
 	// Set the automation delay in tick at rowi, mri and mri for param
-	void set_automation_delay (int delay, int rowi, int mri, const IDParameter& id_param);
+	void set_automation_delay (int delay, RowIdx rowi, MriIdx mri, const IDParameter& id_param);
 
 	// Get the relative beats w.r.t. region position at rowi, and region mri
-	Temporal::Beats region_relative_beats (int rowi, int mri, int delay) const;
+	Temporal::Beats region_relative_beats (RowIdx rowi, MriIdx mri, int delay) const;
 
-	int64_t region_relative_delay_ticks (const Temporal::Beats& event_time, int rowi, int mri) const;
-	bool is_automation_displayable (int rowi, int mri, const IDParameter& id_param) const;
-	size_t control_events_count (int rowi, int mri, const IDParameter& id_param) const;
+	int64_t region_relative_delay_ticks (const Temporal::Beats& event_time, RowIdx rowi, MriIdx mri) const;
+	bool is_automation_displayable (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const;
+	size_t control_events_count (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const;
 
 	// Return point of midi region pattern corresponding to midi_region, or 0 if it doesn't exist
 	MidiRegionPattern* find_midi_region_pattern (MidiRegionPtr midi_region);
 
-	bool is_integer (int mri, const IDParameter& id_param) const override;
+	bool is_integer (MriIdx mri, const IDParameter& id_param) const override;
 
-	double lower (int rowi, const IDParameter& id_param) const;
-	double upper (int rowi, const IDParameter& id_param) const;
+	double lower (RowIdx rowi, const IDParameter& id_param) const;
+	double upper (RowIdx rowi, const IDParameter& id_param) const;
 
 	// Enable/disable midi track pattern and all its sub-patterns
 	void set_enabled (bool e);
@@ -186,15 +186,15 @@ public:
 	ParameterSet enabled_region_params;
 
 	// Associate each mri to row_offset
-	std::vector<int> row_offset;
+	std::vector<RowIdx> row_offset;
 
 private:
 	// If id_param designates a region automation parameter, return the
 	// corresponding MidiRegionAutomationPattern and convert rowi to the
 	// region-relative row index in rrri.  Otherwise return 0 and leave
 	// rrri untouched.
-	const MidiRegionAutomationPattern* region_automation_pattern (int& rrri, int rowi, int mri, const IDParameter& id_param) const;
-	MidiRegionAutomationPattern* region_automation_pattern (int& rrri, int rowi, int mri, const IDParameter& id_param);
+	const MidiRegionAutomationPattern* region_automation_pattern (RowIdx& rrri, RowIdx rowi, MriIdx mri, const IDParameter& id_param) const;
+	MidiRegionAutomationPattern* region_automation_pattern (RowIdx& rrri, RowIdx rowi, MriIdx mri, const IDParameter& id_param);
 };
 
 } // ~namespace Tracker

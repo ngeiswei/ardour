@@ -84,17 +84,17 @@ public:
 	// Return whether the automation associated to param is empty.
 	bool is_empty (const IDParameter& id_param) const;
 
-	bool is_displayable (int rowi, const IDParameter& id_param) const;
-	size_t control_events_count (int rowi, const IDParameter& id_param) const;
-	std::vector<Temporal::BBT_Time> get_automation_bbt_seq (int rowi, const IDParameter& id_param) const;
-	std::pair<double, bool> get_automation_value (int rowi, const IDParameter& id_param) const;
-	std::vector<double> get_automation_value_seq (int rowi, const IDParameter& id_param) const;
-	double get_automation_interpolation_value (int rowi, const IDParameter& id_param) const;
-	void set_automation_value (double val, int rowi, const IDParameter& id_param, int delay);
-	void delete_automation_value (int rowi, const IDParameter& id_param);
-	std::pair<int, bool> get_automation_delay (int rowi, const IDParameter& id_param) const;
-	std::vector<int> get_automation_delay_seq (int rowi, const IDParameter& id_param) const;
-	void set_automation_delay (int delay, int rowi, const IDParameter& id_param);
+	bool is_displayable (RowIdx rowi, const IDParameter& id_param) const;
+	size_t control_events_count (RowIdx rowi, const IDParameter& id_param) const;
+	std::vector<Temporal::BBT_Time> get_automation_bbt_seq (RowIdx rowi, const IDParameter& id_param) const;
+	std::pair<double, bool> get_automation_value (RowIdx rowi, const IDParameter& id_param) const;
+	std::vector<double> get_automation_value_seq (RowIdx rowi, const IDParameter& id_param) const;
+	double get_automation_interpolation_value (RowIdx rowi, const IDParameter& id_param) const;
+	void set_automation_value (double val, RowIdx rowi, const IDParameter& id_param, int delay);
+	void delete_automation_value (RowIdx rowi, const IDParameter& id_param);
+	std::pair<int, bool> get_automation_delay (RowIdx rowi, const IDParameter& id_param) const;
+	std::vector<int> get_automation_delay_seq (RowIdx rowi, const IDParameter& id_param) const;
+	void set_automation_delay (int delay, RowIdx rowi, const IDParameter& id_param);
 	std::string get_name (const IDParameter& id_param) const;
 	void set_param_enabled (const IDParameter& id_param, bool enabled);
 	bool is_param_enabled (const IDParameter& id_param) const;

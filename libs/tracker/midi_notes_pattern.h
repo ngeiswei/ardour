@@ -53,7 +53,7 @@ public:
 	MidiNotesPattern& operator= (const MidiNotesPattern& other);
 	NotePtr clone_note (NotePtr note) const;
 
-	static void rows_diff (int cgi, const MidiNotesPattern& mnp_l, const MidiNotesPattern& mnp_r, std::set<int>& rd);
+	static void rows_diff (CgiIdx cgi, const MidiNotesPattern& mnp_l, const MidiNotesPattern& mnp_r, std::set<RowIdx>& rd);
 
 	// Pure, context-free core of rows_diff (), extracted so that it can be unit
 	// tested without a MidiRegion / MidiModel.  The row maps are those of a
@@ -61,7 +61,7 @@ public:
 	// maps.
 	static void rows_diff (const RowToNotes& l_on, const RowToNotes& l_off,
 	                       const RowToNotes& r_on, const RowToNotes& r_off,
-	                       std::set<int>& rd);
+	                       std::set<RowIdx>& rd);
 
 	MidiNotesPatternPhenomenalDiff phenomenal_diff (const MidiNotesPattern& prev) const;
 
@@ -85,58 +85,58 @@ public:
 	// Update the mapping from row to on and off notes for a given track.  It
 	// assumes the on_notes and off_notes maps have been cleared and resized to
 	// ntracks.
-	void update_row_to_notes_at_track (uint16_t cgi);
+	void update_row_to_notes_at_track (CgiIdx cgi);
 
 	// Return true iff the row at cgi is free, meaning it can potentially host
 	// the given note.
-	bool is_on_row_available (uint16_t cgi, int row, ARDOUR::MidiModel::Notes::iterator inote) const;
-	bool is_off_row_available (uint16_t cgi, int row, ARDOUR::MidiModel::Notes::iterator inote) const;
+	bool is_on_row_available (CgiIdx cgi, RowIdx row, ARDOUR::MidiModel::Notes::iterator inote) const;
+	bool is_off_row_available (CgiIdx cgi, RowIdx row, ARDOUR::MidiModel::Notes::iterator inote) const;
 
 	// Return true if the note ends with the current region, otherwise, if the
 	// note ends beyond it, return false.
 	bool note_ends_within_region (NotePtr note) const;
 
 	// Return true iff the note iterator is valid
-	bool is_valid (uint16_t cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
+	bool is_valid (CgiIdx cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
 
 	// Return the next note iterator, possibly end() if invalid.  For some
 	// reason using std::next twice on the last element returns the first
 	// element, instead of invalid.  This method is here to remedy that.
-	ARDOUR::MidiModel::Notes::iterator next_inote (uint16_t cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
+	ARDOUR::MidiModel::Notes::iterator next_inote (CgiIdx cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
 
 	// Return true if the row is greater or equal to the on row currently
 	// associated to inote.  If no on row is currently associated to inote, then
 	// return true.  If the rows being compared are invalid then the behavior is
 	// undefined and should hopefully not matter.
-	bool on_row_gte (uint16_t cgi, ARDOUR::MidiModel::Notes::iterator inote, int row) const;
+	bool on_row_gte (CgiIdx cgi, ARDOUR::MidiModel::Notes::iterator inote, RowIdx row) const;
 
 	// Return default on/off row, centered around the on/off note.  If no such
 	// note exists, return -1.  It takes a note iterator instead of a note in
 	// order to be resilient on being called with a next note that does not
 	// exists.
-	int centered_on_row (uint16_t cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
-	int centered_off_row (uint16_t cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
+	RowIdx centered_on_row (CgiIdx cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
+	RowIdx centered_off_row (CgiIdx cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
 
 	// Return row right above the centered row around the on/off note.  If no
 	// such note exists, return -1.
-	int previous_on_row (uint16_t cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
-	int previous_off_row (uint16_t cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
+	RowIdx previous_on_row (CgiIdx cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
+	RowIdx previous_off_row (CgiIdx cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
 
 	// Return row right below the centered row around the on/off note.  If no
 	// such note exists, return -1.
-	int next_on_row (uint16_t cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
-	int next_off_row (uint16_t cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
+	RowIdx next_on_row (CgiIdx cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
+	RowIdx next_off_row (CgiIdx cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
 
 	// Given a rank of priority return the corresponding row for an on/off note.
 	// The rank goes from 0 to at most 2.  If the provided rank goes out of
 	// range, then return -1.
-	int on_row_suggestion (uint16_t cgi, ARDOUR::MidiModel::Notes::iterator inote, int rank) const;
-	int off_row_suggestion (uint16_t cgi, ARDOUR::MidiModel::Notes::iterator inote, int rank) const;
+	RowIdx on_row_suggestion (CgiIdx cgi, ARDOUR::MidiModel::Notes::iterator inote, int rank) const;
+	RowIdx off_row_suggestion (CgiIdx cgi, ARDOUR::MidiModel::Notes::iterator inote, int rank) const;
 
 	// In the process of updating the mapping from row to on (resp. off) notes,
 	// find the nearest row to place that on (resp. off) note
-	int find_nearest_on_row (uint16_t cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
-	int find_nearest_off_row (uint16_t cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
+	RowIdx find_nearest_on_row (CgiIdx cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
+	RowIdx find_nearest_off_row (CgiIdx cgi, ARDOUR::MidiModel::Notes::iterator inote) const;
 
 	// Increase and decrease the number of tracks
 	void set_ntracks (uint16_t n);
@@ -145,28 +145,28 @@ public:
 
 	// Find the previous (resp. next) on note of a given row on a given track
 	// index.
-	NotePtr find_prev_on (int row, int cgi) const;
-	NotePtr find_next_on (int row, int cgi) const;
+	NotePtr find_prev_on (RowIdx row, CgiIdx cgi) const;
+	NotePtr find_next_on (RowIdx row, CgiIdx cgi) const;
 
 	// Find the next off note of a given row on a given track index.
-	NotePtr find_next_off (int row, int cgi) const;
+	NotePtr find_next_off (RowIdx row, CgiIdx cgi) const;
 
 	// Return the Beats of the next note on (resp. off) or the end of the region
 	// if none
-	Temporal::Beats next_on_beats (int row, int cgi) const;
-	Temporal::Beats next_off_beats (int row, int cgi) const;
+	Temporal::Beats next_on_beats (RowIdx row, CgiIdx cgi) const;
+	Temporal::Beats next_off_beats (RowIdx row, CgiIdx cgi) const;
 
 	// Return true if the notes are displayable at this resolution. Basically
 	// if there are too many notes, unless its a pair (note off, note on)
 	// perfectly contiguous, it is not displayable.
-	bool is_displayable (int row, int cgi) const;
+	bool is_displayable (RowIdx row, CgiIdx cgi) const;
 
 	// Context-free core of is_displayable ().
-	static bool is_row_displayable (const RowToNotes& on_notes, const RowToNotes& off_notes, int row);
+	static bool is_row_displayable (const RowToNotes& on_notes, const RowToNotes& off_notes, RowIdx row);
 
 	// Add note in track_to_notes. Used by the grid so that the note pattern can
 	// know on which track idx a new note should be.
-	void add (int cgi, NotePtr note);
+	void add (CgiIdx cgi, NotePtr note);
 
 	// Get the bbt of an on (resp. off) note
 	Temporal::BBT_Time on_note_bbt (NotePtr note) const;
@@ -212,18 +212,18 @@ private:
 		PREVIOUS,  // row_at_beats_max_delay
 		NEXT       // row_at_beats_min_delay
 	};
-	int row_at_note_time (uint16_t cgi, ARDOUR::MidiModel::Notes::iterator inote, bool on, RowSelector sel) const;
+	RowIdx row_at_note_time (CgiIdx cgi, ARDOUR::MidiModel::Notes::iterator inote, bool on, RowSelector sel) const;
 
 	// Given candidate rows centered, previous and next around a note, and
 	// the row that note used to occupy (INVALID_ROW if none), return the
 	// row placement candidate of the given rank (0 to 2, INVALID_ROW if
 	// out of range).
-	int ranked_row_suggestion (int cent_row, int prev_row, int next_row, int prev_note_row, int rank) const;
+	RowIdx ranked_row_suggestion (RowIdx cent_row, RowIdx prev_row, RowIdx next_row, RowIdx prev_note_row, int rank) const;
 
 	// Find the previous (resp. next) note of a given row in the given
 	// row-to-notes map.  Return a null pointer if there is none.
-	NotePtr find_prev_note (const RowToNotes& r2n, int row) const;
-	NotePtr find_next_note (const RowToNotes& r2n, int row) const;
+	NotePtr find_prev_note (const RowToNotes& r2n, RowIdx row) const;
+	NotePtr find_next_note (const RowToNotes& r2n, RowIdx row) const;
 
 	// Given a range of notes gotten from RowToNotesRange, return a pointer to
 	// the earliest (resp. lattest) note.
@@ -235,29 +235,29 @@ private:
 	int find_eq_id (NotePtr note) const;
 
 	// Find the note in track_to_notes[cgi] containing the same id.
-	ARDOUR::MidiModel::Notes::const_iterator find_eq_id (int cgi, NotePtr note) const;
-	ARDOUR::MidiModel::Notes::iterator find_eq_id (int cgi, NotePtr note);
+	ARDOUR::MidiModel::Notes::const_iterator find_eq_id (CgiIdx cgi, NotePtr note) const;
+	ARDOUR::MidiModel::Notes::iterator find_eq_id (CgiIdx cgi, NotePtr note);
 	template <typename NoteContainer>
 	typename NoteContainer::const_iterator find_eq_id (const NoteContainer& notes, NotePtr note) const;
 	template <typename NoteContainer>
 	typename NoteContainer::iterator find_eq_id (NoteContainer& notes, NotePtr note);
 
 	// Erase note in given track with the id of the given note.
-	void erase_eq_id (int cgi, NotePtr note);
+	void erase_eq_id (CgiIdx cgi, NotePtr note);
 
 	// Erase note in given Notes with the id of the given note
 	void erase_eq_id (ARDOUR::MidiModel::Notes& notes, NotePtr note);
 
 	// Insert on note to on_notes and _on_note_to_row fields at a given cgi and
 	// row
-	void insert_on_note (int cgi, int row, NotePtr on_note);
+	void insert_on_note (CgiIdx cgi, RowIdx row, NotePtr on_note);
 
 	// Insert off note to off_notes and _off_beats_to_row fields at a given cgi
 	// and row
-	void insert_off_note (int cgi, int row, NotePtr off_note);
+	void insert_off_note (CgiIdx cgi, RowIdx row, NotePtr off_note);
 
 	// Check if a track (cgi) is available to receive a note.
-	bool is_free (int cgi, NotePtr note) const;
+	bool is_free (CgiIdx cgi, NotePtr note) const;
 
 	// Find the first track ready of receive a note. Return the track index
 	// (cgi) if found, -1 otherwise.

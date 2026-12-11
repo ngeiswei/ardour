@@ -132,7 +132,7 @@ BasePatternTest::testDelayRoundTrip ()
 
 	/* beats_at_row(r) is the center of row r, so row_at_beats must map it back */
 	for (int r = 0; r < p->nrows; r++) {
-		CPPUNIT_ASSERT_EQUAL (r, p->row_at_beats (p->beats_at_row (r)));
+		CPPUNIT_ASSERT_EQUAL (RowIdx (r), p->row_at_beats (p->beats_at_row (r)));
 	}
 
 	/* delay_ticks_at_row is the inverse of the delay passed to beats_at_row */
@@ -166,7 +166,7 @@ BasePatternTest::testIntegerTickRows ()
 			const int64_t expected = p->position_row_beats.to_ticks () + r * ticks_per_row;
 			CPPUNIT_ASSERT_EQUAL (expected, p->beats_at_row (r).to_ticks ());
 			CPPUNIT_ASSERT_EQUAL ((int64_t) 0, p->delay_ticks_at_row (p->beats_at_row (r), r));
-			CPPUNIT_ASSERT_EQUAL (r, p->row_at_beats (p->beats_at_row (r)));
+			CPPUNIT_ASSERT_EQUAL (RowIdx (r), p->row_at_beats (p->beats_at_row (r)));
 		}
 
 		CPPUNIT_ASSERT_EQUAL ((int64_t) p->nrows,
@@ -185,31 +185,31 @@ BasePatternTest::testDelayRowSelection ()
 		std::unique_ptr<TestPattern> p (make_pattern (*_context, rpb));
 
 		/* On a row boundary both selectors return that row. */
-		CPPUNIT_ASSERT_EQUAL (0, p->row_at_beats_max_delay (p->beats_at_row (0)));
-		CPPUNIT_ASSERT_EQUAL (0, p->row_at_beats_min_delay (p->beats_at_row (0)));
+		CPPUNIT_ASSERT_EQUAL (RowIdx (0), p->row_at_beats_max_delay (p->beats_at_row (0)));
+		CPPUNIT_ASSERT_EQUAL (RowIdx (0), p->row_at_beats_min_delay (p->beats_at_row (0)));
 
 		/* One tick after: previous row with positive delay, next row with
 		 * negative delay. */
 		const Temporal::Beats one_tick_later = p->beats_at_row (0) + Temporal::Beats::ticks (1);
-		CPPUNIT_ASSERT_EQUAL (0, p->row_at_beats_max_delay (one_tick_later));
-		CPPUNIT_ASSERT_EQUAL (1, p->row_at_beats_min_delay (one_tick_later));
+		CPPUNIT_ASSERT_EQUAL (RowIdx (0), p->row_at_beats_max_delay (one_tick_later));
+		CPPUNIT_ASSERT_EQUAL (RowIdx (1), p->row_at_beats_min_delay (one_tick_later));
 
 		/* Same at the end of a row. */
 		const Temporal::Beats just_before_next = p->beats_at_row (1) - Temporal::Beats::ticks (1);
-		CPPUNIT_ASSERT_EQUAL (0, p->row_at_beats_max_delay (just_before_next));
-		CPPUNIT_ASSERT_EQUAL (1, p->row_at_beats_min_delay (just_before_next));
+		CPPUNIT_ASSERT_EQUAL (RowIdx (0), p->row_at_beats_max_delay (just_before_next));
+		CPPUNIT_ASSERT_EQUAL (RowIdx (1), p->row_at_beats_min_delay (just_before_next));
 
-		CPPUNIT_ASSERT_EQUAL (1, p->row_at_beats_max_delay (p->beats_at_row (1)));
-		CPPUNIT_ASSERT_EQUAL (1, p->row_at_beats_min_delay (p->beats_at_row (1)));
+		CPPUNIT_ASSERT_EQUAL (RowIdx (1), p->row_at_beats_max_delay (p->beats_at_row (1)));
+		CPPUNIT_ASSERT_EQUAL (RowIdx (1), p->row_at_beats_min_delay (p->beats_at_row (1)));
 
 		/* Nearest-row mapping avoids the ambiguous half-way positions. */
-		CPPUNIT_ASSERT_EQUAL (0, p->row_at_beats (p->beats_at_row (1) - Temporal::Beats::ticks (ticks_per_row / 2 + 1)));
-		CPPUNIT_ASSERT_EQUAL (1, p->row_at_beats (p->beats_at_row (1) - Temporal::Beats::ticks (ticks_per_row / 2 - 1)));
-		CPPUNIT_ASSERT_EQUAL (1, p->row_at_beats (p->beats_at_row (1) + Temporal::Beats::ticks (ticks_per_row / 2 - 1)));
-		CPPUNIT_ASSERT_EQUAL (2, p->row_at_beats (p->beats_at_row (1) + Temporal::Beats::ticks (ticks_per_row / 2 + 1)));
+		CPPUNIT_ASSERT_EQUAL (RowIdx (0), p->row_at_beats (p->beats_at_row (1) - Temporal::Beats::ticks (ticks_per_row / 2 + 1)));
+		CPPUNIT_ASSERT_EQUAL (RowIdx (1), p->row_at_beats (p->beats_at_row (1) - Temporal::Beats::ticks (ticks_per_row / 2 - 1)));
+		CPPUNIT_ASSERT_EQUAL (RowIdx (1), p->row_at_beats (p->beats_at_row (1) + Temporal::Beats::ticks (ticks_per_row / 2 - 1)));
+		CPPUNIT_ASSERT_EQUAL (RowIdx (2), p->row_at_beats (p->beats_at_row (1) + Temporal::Beats::ticks (ticks_per_row / 2 + 1)));
 
-		CPPUNIT_ASSERT_EQUAL (5, p->row_distance (p->beats_at_row (0), p->beats_at_row (5)));
-		CPPUNIT_ASSERT_EQUAL (-5, p->row_distance (p->beats_at_row (5), p->beats_at_row (0)));
+		CPPUNIT_ASSERT_EQUAL (RowIdx (5), p->row_distance (p->beats_at_row (0), p->beats_at_row (5)));
+		CPPUNIT_ASSERT_EQUAL (RowIdx (-5), p->row_distance (p->beats_at_row (5), p->beats_at_row (0)));
 	}
 }
 
@@ -271,29 +271,29 @@ BasePatternTest::testRankedRowHelpers ()
 	CPPUNIT_ASSERT (!p->row_gte (1, 2));
 	CPPUNIT_ASSERT (p->row_gte (-1, -1));
 
-	int r1[3] = { 8, -1, 9 };
+	RowIdx r1[3] = { 8, -1, 9 };
 	p->repair_ranked_row (r1);
-	CPPUNIT_ASSERT_EQUAL (8, r1[0]);
-	CPPUNIT_ASSERT_EQUAL (9, r1[1]);
-	CPPUNIT_ASSERT_EQUAL (-1, r1[2]);
+	CPPUNIT_ASSERT_EQUAL (RowIdx (8), r1[0]);
+	CPPUNIT_ASSERT_EQUAL (RowIdx (9), r1[1]);
+	CPPUNIT_ASSERT_EQUAL (RowIdx (-1), r1[2]);
 
-	int r2[3] = { -1, -1, 5 };
+	RowIdx r2[3] = { -1, -1, 5 };
 	p->repair_ranked_row (r2);
-	CPPUNIT_ASSERT_EQUAL (5, r2[0]);
-	CPPUNIT_ASSERT_EQUAL (-1, r2[1]);
-	CPPUNIT_ASSERT_EQUAL (-1, r2[2]);
+	CPPUNIT_ASSERT_EQUAL (RowIdx (5), r2[0]);
+	CPPUNIT_ASSERT_EQUAL (RowIdx (-1), r2[1]);
+	CPPUNIT_ASSERT_EQUAL (RowIdx (-1), r2[2]);
 
-	int r3[3] = { 1, 2, 3 };
+	RowIdx r3[3] = { 1, 2, 3 };
 	p->repair_ranked_row (r3);
-	CPPUNIT_ASSERT_EQUAL (1, r3[0]);
-	CPPUNIT_ASSERT_EQUAL (2, r3[1]);
-	CPPUNIT_ASSERT_EQUAL (3, r3[2]);
+	CPPUNIT_ASSERT_EQUAL (RowIdx (1), r3[0]);
+	CPPUNIT_ASSERT_EQUAL (RowIdx (2), r3[1]);
+	CPPUNIT_ASSERT_EQUAL (RowIdx (3), r3[2]);
 
-	int r4[3] = { 1, -1, -1 };
+	RowIdx r4[3] = { 1, -1, -1 };
 	p->repair_ranked_row (r4);
-	CPPUNIT_ASSERT_EQUAL (1, r4[0]);
-	CPPUNIT_ASSERT_EQUAL (-1, r4[1]);
-	CPPUNIT_ASSERT_EQUAL (-1, r4[2]);
+	CPPUNIT_ASSERT_EQUAL (RowIdx (1), r4[0]);
+	CPPUNIT_ASSERT_EQUAL (RowIdx (-1), r4[1]);
+	CPPUNIT_ASSERT_EQUAL (RowIdx (-1), r4[2]);
 }
 
 void

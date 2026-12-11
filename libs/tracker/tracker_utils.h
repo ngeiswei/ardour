@@ -40,6 +40,76 @@
 
 namespace Tracker {
 
+/**
+ * Strongly typed coordinate index for the tracker model.
+ *
+ * The tracker addresses its data with a handful of distinct indices: row
+ * (RowIdx), track (MtiIdx), midi region (MriIdx), column group (CgiIdx)
+ * and physical tree column (ColIdx).  They are all ints under the hood,
+ * and passing the wrong one for another (mti where mri is expected) is a
+ * classic silent bug of this code base.  Deriving each from a distinct
+ * tag type makes such mix-ups a compile error:
+ *
+ *  - Construction from an int and conversion back to int are implicit,
+ *    so plain arithmetic, comparisons with literals (including the
+ *    INVALID_* sentinels) and interop with Ardour's int-based APIs keep
+ *    working unchanged.
+ *  - Construction from and assignment from a *different* TrackerIdx kind
+ *    is deleted, so a RowIdx can never become an MtiIdx except through
+ *    an explicit int round trip.
+ *
+ * Only one kind of index ever flows into the other through legal means:
+ * a physical tree column can be mapped to a (mti, cgi) pair, but those
+ * go through dedicated conversion functions anyway.
+ */
+template<typename Tag>
+class TrackerIdx
+{
+public:
+	constexpr TrackerIdx (int v = -1) : _v (v) {}
+
+	template<typename OtherTag>
+	TrackerIdx (const TrackerIdx<OtherTag>&) = delete;
+
+	template<typename OtherTag>
+	TrackerIdx& operator= (const TrackerIdx<OtherTag>&) = delete;
+
+	constexpr operator int () const { return _v; }
+
+	TrackerIdx& operator++ () { ++_v; return *this; }
+	TrackerIdx operator++ (int) { TrackerIdx t (*this); ++_v; return t; }
+	TrackerIdx& operator-- () { --_v; return *this; }
+	TrackerIdx operator-- (int) { TrackerIdx t (*this); --_v; return t; }
+	TrackerIdx& operator+= (int o) { _v += o; return *this; }
+	TrackerIdx& operator-= (int o) { _v -= o; return *this; }
+
+private:
+	int _v;
+};
+
+struct RowIdxTag {};
+struct MtiIdxTag {};
+struct MriIdxTag {};
+struct CgiIdxTag {};
+struct ColIdxTag {};
+
+// Row of the global row space (or of a pattern, depending on the function
+// documented to take it).
+typedef TrackerIdx<RowIdxTag> RowIdx;
+// Index of a track (as in mti: midi track index).
+typedef TrackerIdx<MtiIdxTag> MtiIdx;
+// Index of a midi region within a track (as in mri).
+typedef TrackerIdx<MriIdxTag> MriIdx;
+// Index of a column group, i.e. of a note column or an automation column
+// within a track (as in cgi).
+typedef TrackerIdx<CgiIdxTag> CgiIdx;
+// Index of a physical column of the grid's tree view.
+typedef TrackerIdx<ColIdxTag> ColIdx;
+
+// Typed counterpart of BasePattern::INVALID_ROW, convenient in expressions
+// mixing an index with the invalid value (ternaries, defaults...).
+inline constexpr RowIdx invalid_row (-1);
+
 typedef std::shared_ptr<ARDOUR::Track> TrackPtr;
 typedef std::shared_ptr<ARDOUR::MidiTrack> MidiTrackPtr;
 typedef std::shared_ptr<ARDOUR::AudioTrack> AudioTrackPtr;
@@ -62,18 +132,18 @@ typedef std::pair<PBD::ID, Evoral::Parameter> IDParameter;
 typedef std::set<IDParameter> IDParameterSet;
 
 typedef ARDOUR::AutomationList::iterator AutomationListIt;
-typedef std::multimap<int, AutomationListIt> RowToAutomationListIt;
+typedef std::multimap<RowIdx, AutomationListIt> RowToAutomationListIt;
 typedef std::pair<RowToAutomationListIt::const_iterator, RowToAutomationListIt::const_iterator> RowToAutomationListItRange;
 
-typedef std::multimap<int, Evoral::ControlEvent*> RowToControlEvents;
+typedef std::multimap<RowIdx, Evoral::ControlEvent*> RowToControlEvents;
 typedef std::pair<RowToControlEvents::const_iterator, RowToControlEvents::const_iterator> RowToControlEventsRange;
 
-typedef std::multimap<int, NotePtr> RowToNotes;
+typedef std::multimap<RowIdx, NotePtr> RowToNotes;
 typedef std::pair<RowToNotes::const_iterator, RowToNotes::const_iterator> RowToNotesRange;
 
-typedef std::map<Evoral::ControlEvent*, int> ControlEventToRow;
-typedef std::map<NotePtr, int> NoteToRow;
-typedef std::map<Temporal::Beats, int> BeatsToRow;
+typedef std::map<Evoral::ControlEvent*, RowIdx> ControlEventToRow;
+typedef std::map<NotePtr, RowIdx> NoteToRow;
+typedef std::map<Temporal::Beats, RowIdx> BeatsToRow;
 
 typedef std::set<Evoral::Parameter> ParameterSet;
 typedef ParameterSet::iterator ParameterSetIt;
@@ -149,14 +219,14 @@ public:
 	 * returned (the caller is expected to require two distinct rows).
 	 */
 	static double interpolate (double first, double last,
-	                           int first_row, int last_row, int row);
+	                           int first_row, int last_row, RowIdx row);
 
 	/**
 	 * Like interpolate() but round to the nearest integer and clamp the result
 	 * to [lower, upper].
 	 */
 	static int interpolate_int (double first, double last,
-	                            int first_row, int last_row, int row,
+	                            int first_row, int last_row, RowIdx row,
 	                            int lower, int upper);
 
 	/**

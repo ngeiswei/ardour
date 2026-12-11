@@ -67,7 +67,7 @@ public:
 	// Only the rows of l_row2ces are visited, so callers must invoke it in both
 	// directions, accumulating into the same rd, to also catch rows that only
 	// exist in r_row2ces (see phenomenal_diff).
-	void rows_diff (const RowToControlEvents& l_row2ces, const RowToControlEvents& r_row2ces, std::set<int>& rd) const;
+	void rows_diff (const RowToControlEvents& l_row2ces, const RowToControlEvents& r_row2ces, std::set<RowIdx>& rd) const;
 
 	AutomationPatternPhenomenalDiff phenomenal_diff (const AutomationPattern& prev) const;
 
@@ -81,7 +81,7 @@ public:
 	void update_automation_event (const Evoral::Parameter& param, ARDOUR::AutomationList::iterator ev_it);
 
 	// Return true iff the given row is free to display the event
-	bool is_row_available (const Evoral::Parameter& param, int row, ARDOUR::AutomationList::iterator ev_it) const;
+	bool is_row_available (const Evoral::Parameter& param, RowIdx row, ARDOUR::AutomationList::iterator ev_it) const;
 
 	// Given a rank of priority return the corresponding row for an even.  The
 	// rank goes from 0 to at most 2.  If the provided rank goes out of range,
@@ -93,7 +93,7 @@ public:
 	bool is_valid (const Evoral::Parameter& param, ARDOUR::AutomationList::iterator ev_it) const;
 
 	int centered_row (const Evoral::Parameter& param, ARDOUR::AutomationList::iterator ev_it) const;
-	int next_row (const Evoral::Parameter& param, ARDOUR::AutomationList::iterator ev_it) const;
+	RowIdx next_row (const Evoral::Parameter& param, ARDOUR::AutomationList::iterator ev_it) const;
 
 	// In the process of update the automation mapping from row to event, find
 	// the nearest row to place the event.  If no such row can be found return
@@ -121,14 +121,14 @@ public:
 	const AutomationControlPtr get_actl (const Evoral::Parameter& param) const;
 
 	// Return the number of values within the same row. If undefined return 0.
-	size_t control_events_count (int rowi, const Evoral::Parameter& param) const;
+	size_t control_events_count (RowIdx rowi, const Evoral::Parameter& param) const;
 
 	// Return a range of iterators of all events at the given row index and
 	// parameter.
 	//
 	// Warning: if no such event exist the behavior is undefined (it might even
 	// crash).
-	RowToControlEventsRange control_events_range (int rowi, const Evoral::Parameter& param) const;
+	RowToControlEventsRange control_events_range (RowIdx rowi, const Evoral::Parameter& param) const;
 
 	virtual std::string get_name (const Evoral::Parameter& param) const;
 
@@ -139,60 +139,60 @@ public:
 
 	// Return true iff the automation point is displayable, i.e. iff there is
 	// only one of them.
-	bool is_displayable (int row, const Evoral::Parameter& param) const;
-	static bool is_displayable (int row, const RowToControlEvents& r2ces);
+	bool is_displayable (RowIdx row, const Evoral::Parameter& param) const;
+	static bool is_displayable (RowIdx row, const RowToControlEvents& r2ces);
 
 	// Return the control list iterator associated to param at rowi if exists or
 	// end () pointer if it does not.
 	//
 	// Warning: it assumes the iterator exists, otherwise it crashes or returns garbage!
-	AutomationListIt get_alist_iterator (int rowi, const Evoral::Parameter& param);
+	AutomationListIt get_alist_iterator (RowIdx rowi, const Evoral::Parameter& param);
 
 	// Return some control event associated to param at rowi if exists or null
 	// pointer if it does not.  If more than one control event is present at
 	// that row, then return the first one according to the order specified by
 	// the RowToControlEvents multimap, which may not be the chronological
 	// order.
-	Evoral::ControlEvent* get_control_event (int rowi, const Evoral::Parameter& param);
-	const Evoral::ControlEvent* get_control_event (int rowi, const Evoral::Parameter& param) const;
+	Evoral::ControlEvent* get_control_event (RowIdx rowi, const Evoral::Parameter& param);
+	const Evoral::ControlEvent* get_control_event (RowIdx rowi, const Evoral::Parameter& param) const;
 
 	// Return the sequence in chronological order of BBTs of each value of the
 	// given automation at the given row.
-	std::vector<Temporal::BBT_Time> get_automation_bbt_seq (int rowi, const Evoral::Parameter& param) const;
+	std::vector<Temporal::BBT_Time> get_automation_bbt_seq (RowIdx rowi, const Evoral::Parameter& param) const;
 
 	// Return a pair with some automation value at rowi and whether it exists or
 	// not.  If multiple automation values exist at that row, then return the
 	// first one according to some arbitrary order, not necessarily the
 	// chronological order.
-	std::pair<double, bool> get_automation_value (int rowi, const Evoral::Parameter& param) const;
+	std::pair<double, bool> get_automation_value (RowIdx rowi, const Evoral::Parameter& param) const;
 	double get_automation_value (RowToControlEvents::const_iterator it) const;
 
 	// Return the sequence in chronological order of automation values at the
 	// given row.
-	std::vector<double> get_automation_value_seq (int rowi, const Evoral::Parameter& param) const;
+	std::vector<double> get_automation_value_seq (RowIdx rowi, const Evoral::Parameter& param) const;
 
 	// Return the automation interpolation value of a given param at a given row index
-	double get_automation_interpolation_value (int rowi, const Evoral::Parameter& param) const;
+	double get_automation_interpolation_value (RowIdx rowi, const Evoral::Parameter& param) const;
 
 	// Set the automation value val at rowi for param
-	void set_automation_value (double val, int rowi, const Evoral::Parameter& param, int delay);
+	void set_automation_value (double val, RowIdx rowi, const Evoral::Parameter& param, int delay);
 
 	// Delete automation value at rowi for param
-	void delete_automation_value (int rowi, const Evoral::Parameter& param);
+	void delete_automation_value (RowIdx rowi, const Evoral::Parameter& param);
 
 	// Return pair with automation delay in tick at rowi of param as first
 	// element and whether it is defined as second element. Return (0, false) if
 	// undefined.
-	std::pair<int, bool> get_automation_delay (int rowi, const Evoral::Parameter& param) const;
-	std::pair<int, bool> get_automation_delay (int rowi, const Evoral::Parameter& param, const Evoral::ControlEvent* ce) const;
+	std::pair<int, bool> get_automation_delay (RowIdx rowi, const Evoral::Parameter& param) const;
+	std::pair<int, bool> get_automation_delay (RowIdx rowi, const Evoral::Parameter& param, const Evoral::ControlEvent* ce) const;
 	int get_automation_delay (const Evoral::Parameter& param, RowToControlEvents::const_iterator it) const;
 
 	// Get a sequence in chronological order of automation delays in tick at the
 	// given row.
-	std::vector<int> get_automation_delay_seq (int rowi, const Evoral::Parameter& param) const;
+	std::vector<int> get_automation_delay_seq (RowIdx rowi, const Evoral::Parameter& param) const;
 
 	// Set the automation delay in tick at rowi, mri and mri for param
-	void set_automation_delay (int delay, int rowi, const Evoral::Parameter& param);
+	void set_automation_delay (int delay, RowIdx rowi, const Evoral::Parameter& param);
 
 	// Get the bbt of an automation point
 	Temporal::BBT_Time get_automation_bbt (const Evoral::Parameter& param, RowToControlEvents::const_iterator it) const;
@@ -209,13 +209,13 @@ public:
 	// iterator.
 	RowToControlEvents::const_iterator find_prev (RowToControlEvents::const_iterator it) const;
 	RowToControlEvents::const_iterator find_next (RowToControlEvents::const_iterator it) const;
-	RowToControlEvents::const_iterator find_prev (int row, const RowToControlEvents& row2auto) const;
-	RowToControlEvents::const_iterator find_next (int row, const RowToControlEvents& row2auto) const;
+	RowToControlEvents::const_iterator find_prev (RowIdx row, const RowToControlEvents& row2auto) const;
+	RowToControlEvents::const_iterator find_next (RowIdx row, const RowToControlEvents& row2auto) const;
 
 	// Return the range of rows that must be updated if the event on the given
 	// row is modified
 	std::pair<int, int> prev_next_range (RowToControlEvents::const_iterator it, const RowToControlEvents& row2ces) const;
-	std::pair<int, int> prev_next_range (int row, const RowToControlEvents& row2ces) const;
+	std::pair<int, int> prev_next_range (RowIdx row, const RowToControlEvents& row2ces) const;
 
 	RowToControlEvents::const_iterator earliest (const RowToControlEventsRange& rng) const;
 	RowToControlEvents::const_iterator lattest (const RowToControlEventsRange& rng) const;

@@ -89,19 +89,19 @@ private:
 };
 
 /** Same union of both directions as AutomationPattern::phenomenal_diff (). */
-std::set<int>
+std::set<RowIdx>
 diff_rows (AutomationPattern& pattern, const RowToControlEvents& l, const RowToControlEvents& r)
 {
-	std::set<int> rows;
+	std::set<RowIdx> rows;
 	pattern.rows_diff (l, r, rows);
 	pattern.rows_diff (r, l, rows);
 	return rows;
 }
 
-std::set<int>
+std::set<RowIdx>
 rows_from_to (int first, int last)
 {
-	std::set<int> rows;
+	std::set<RowIdx> rows;
 	for (int r = first; r <= last; ++r) {
 		rows.insert (r);
 	}
@@ -109,15 +109,15 @@ rows_from_to (int first, int last)
 }
 
 void
-assert_rows (const std::set<int>& got, const std::set<int>& expected)
+assert_rows (const std::set<RowIdx>& got, const std::set<RowIdx>& expected)
 {
 	std::stringstream ss;
 	ss << "rows = {";
-	for (std::set<int>::const_iterator it = got.begin (); it != got.end (); ++it) {
+	for (std::set<RowIdx>::const_iterator it = got.begin (); it != got.end (); ++it) {
 		ss << (it == got.begin () ? "" : ",") << *it;
 	}
 	ss << "}, expected {";
-	for (std::set<int>::const_iterator it = expected.begin (); it != expected.end (); ++it) {
+	for (std::set<RowIdx>::const_iterator it = expected.begin (); it != expected.end (); ++it) {
 		ss << (it == expected.begin () ? "" : ",") << *it;
 	}
 	ss << "}";
@@ -148,7 +148,7 @@ void
 AutomationPatternTest::testEmpty ()
 {
 	Events l, r;
-	assert_rows (diff_rows (*_pattern, l.map (), r.map ()), std::set<int> ());
+	assert_rows (diff_rows (*_pattern, l.map (), r.map ()), std::set<RowIdx> ());
 }
 
 void
@@ -157,7 +157,7 @@ AutomationPatternTest::testIdentical ()
 	Events l, r;
 	l.add (4, 0.2); l.add (8, 0.5); l.add (12, 0.8);
 	r.add (4, 0.2); r.add (8, 0.5); r.add (12, 0.8);
-	assert_rows (diff_rows (*_pattern, l.map (), r.map ()), std::set<int> ());
+	assert_rows (diff_rows (*_pattern, l.map (), r.map ()), std::set<RowIdx> ());
 }
 
 void
@@ -254,7 +254,7 @@ AutomationPatternTest::testBothNonDisplayable ()
 	Events l, r;
 	l.add (4, 0.1); l.add (4, 0.2); l.add (8, 0.5);
 	r.add (4, 0.1); r.add (4, 0.3); r.add (8, 0.5);
-	assert_rows (diff_rows (*_pattern, l.map (), r.map ()), std::set<int> ());
+	assert_rows (diff_rows (*_pattern, l.map (), r.map ()), std::set<RowIdx> ());
 }
 
 void

@@ -22,12 +22,13 @@
 #include <set>
 
 #include "base_pattern_phenomenal_diff.h"
+#include "tracker_utils.h"
 
 namespace Tracker {
 
 struct RowsPhenomenalDiff : public BasePatternPhenomenalDiff
 {
-	std::set<int> rows;
+	std::set<RowIdx> rows;
 
 	bool empty () const;
 	std::string to_string (const std::string& indent = std::string ()) const;

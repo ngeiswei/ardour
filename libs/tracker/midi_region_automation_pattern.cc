@@ -95,7 +95,7 @@ MidiRegionAutomationPattern::event2beats (const Evoral::Parameter& param, const 
 }
 
 double
-MidiRegionAutomationPattern::get_automation_interpolation_value (int rowi, const Evoral::Parameter& param) const
+MidiRegionAutomationPattern::get_automation_interpolation_value (RowIdx rowi, const Evoral::Parameter& param) const
 {
 	double inter_auto_val = 0;
 	if (const AutomationListPtr alist = get_alist (param)) {

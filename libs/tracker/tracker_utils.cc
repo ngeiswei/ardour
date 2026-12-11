@@ -35,7 +35,7 @@ TrackerUtils::is_region_automation (const Evoral::Parameter& param)
 
 double
 TrackerUtils::interpolate (double first, double last,
-                           int first_row, int last_row, int row)
+                           int first_row, int last_row, RowIdx row)
 {
 	if (last_row <= first_row) {
 		return first;
@@ -47,7 +47,7 @@ TrackerUtils::interpolate (double first, double last,
 
 int
 TrackerUtils::interpolate_int (double first, double last,
-                               int first_row, int last_row, int row,
+                               int first_row, int last_row, RowIdx row,
                                int lower, int upper)
 {
 	return clamp ((int)std::lround (interpolate (first, last, first_row, last_row, row)),

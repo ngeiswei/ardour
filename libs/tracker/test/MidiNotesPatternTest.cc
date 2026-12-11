@@ -55,27 +55,27 @@ struct NoteMaps
 	}
 };
 
-std::set<int>
+std::set<RowIdx>
 diff_rows_one_way (const NoteMaps& l, const NoteMaps& r)
 {
-	std::set<int> rows;
+	std::set<RowIdx> rows;
 	MidiNotesPattern::rows_diff (l.on, l.off, r.on, r.off, rows);
 	return rows;
 }
 
 /** Same union of both directions as MidiNotesPattern::phenomenal_diff (). */
-std::set<int>
+std::set<RowIdx>
 diff_rows (const NoteMaps& l, const NoteMaps& r)
 {
-	std::set<int> rows = diff_rows_one_way (l, r);
+	std::set<RowIdx> rows = diff_rows_one_way (l, r);
 	MidiNotesPattern::rows_diff (r.on, r.off, l.on, l.off, rows);
 	return rows;
 }
 
-std::set<int>
+std::set<RowIdx>
 rows_from_to (int first, int last)
 {
-	std::set<int> rows;
+	std::set<RowIdx> rows;
 	for (int r = first; r <= last; ++r) {
 		rows.insert (r);
 	}
@@ -83,15 +83,15 @@ rows_from_to (int first, int last)
 }
 
 void
-assert_rows (const std::set<int>& got, const std::set<int>& expected)
+assert_rows (const std::set<RowIdx>& got, const std::set<RowIdx>& expected)
 {
 	std::stringstream ss;
 	ss << "rows = {";
-	for (std::set<int>::const_iterator it = got.begin (); it != got.end (); ++it) {
+	for (std::set<RowIdx>::const_iterator it = got.begin (); it != got.end (); ++it) {
 		ss << (it == got.begin () ? "" : ",") << *it;
 	}
 	ss << "}, expected {";
-	for (std::set<int>::const_iterator it = expected.begin (); it != expected.end (); ++it) {
+	for (std::set<RowIdx>::const_iterator it = expected.begin (); it != expected.end (); ++it) {
 		ss << (it == expected.begin () ? "" : ",") << *it;
 	}
 	ss << "}";
@@ -158,7 +158,7 @@ void
 MidiNotesPatternTest::testEmpty ()
 {
 	NoteMaps l, r;
-	assert_rows (diff_rows (l, r), std::set<int> ());
+	assert_rows (diff_rows (l, r), std::set<RowIdx> ());
 }
 
 void
@@ -167,7 +167,7 @@ MidiNotesPatternTest::testIdentical ()
 	NoteMaps l, r;
 	l.add (4, 6, 4, 2, 60);
 	r.add (4, 6, 4, 2, 60);
-	assert_rows (diff_rows (l, r), std::set<int> ());
+	assert_rows (diff_rows (l, r), std::set<RowIdx> ());
 }
 
 void
@@ -176,7 +176,7 @@ MidiNotesPatternTest::testAddedNote ()
 	/* A new note affects both its on and off cells. */
 	NoteMaps l, r;
 	l.add (4, 6, 4, 2, 60);
-	std::set<int> expected = rows_from_to (4, 4);
+	std::set<RowIdx> expected = rows_from_to (4, 4);
 	expected.insert (6);
 	assert_rows (diff_rows (l, r), expected);
 }
@@ -186,7 +186,7 @@ MidiNotesPatternTest::testRemovedNote ()
 {
 	NoteMaps l, r;
 	r.add (4, 6, 4, 2, 60);
-	std::set<int> expected = rows_from_to (4, 4);
+	std::set<RowIdx> expected = rows_from_to (4, 4);
 	expected.insert (6);
 	assert_rows (diff_rows (l, r), expected);
 }
@@ -198,8 +198,8 @@ MidiNotesPatternTest::testOneWayOnlyVisitsLeft ()
 	 * not reported by a single call; phenomenal_diff () calls it both ways. */
 	NoteMaps l, r;
 	r.add (4, 6, 4, 2, 60);
-	assert_rows (diff_rows_one_way (l, r), std::set<int> ());
-	std::set<int> expected = rows_from_to (4, 4);
+	assert_rows (diff_rows_one_way (l, r), std::set<RowIdx> ());
+	std::set<RowIdx> expected = rows_from_to (4, 4);
 	expected.insert (6);
 	assert_rows (diff_rows (l, r), expected);
 }
@@ -234,7 +234,7 @@ MidiNotesPatternTest::testMovedNote ()
 	NoteMaps l, r;
 	l.add (4, 6, 4, 2, 60);
 	r.add (5, 7, 4, 2, 60);
-	std::set<int> expected = rows_from_to (4, 4);
+	std::set<RowIdx> expected = rows_from_to (4, 4);
 	expected.insert (5);
 	expected.insert (6);
 	expected.insert (7);
@@ -263,7 +263,7 @@ MidiNotesPatternTest::testBothNonDisplayable ()
 	l.add_on (4, 4, 2, 62);
 	r.add_on (4, 4, 2, 60);
 	r.add_on (4, 4, 2, 64);
-	assert_rows (diff_rows (l, r), std::set<int> ());
+	assert_rows (diff_rows (l, r), std::set<RowIdx> ());
 }
 
 void

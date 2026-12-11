@@ -169,7 +169,7 @@ MidiTrackPattern::is_param_enabled (const IDParameter& id_param) const
 }
 
 IDParameterSet
-MidiTrackPattern::get_enabled_parameters (int mri) const
+MidiTrackPattern::get_enabled_parameters (MriIdx mri) const
 {
 	// If mri is negative then ignore the MIDI parameters
 	if (mri < 0) {
@@ -283,25 +283,25 @@ MidiTrackPattern::update_row_offset ()
 }
 
 bool
-MidiTrackPattern::is_region_defined (int rowi) const
+MidiTrackPattern::is_region_defined (RowIdx rowi) const
 {
 	return -1 < to_mri (rowi);
 }
 
-int
-MidiTrackPattern::to_rrri (int rowi, int mri) const
+RowIdx
+MidiTrackPattern::to_rrri (RowIdx rowi, MriIdx mri) const
 {
 	return rowi - row_offset[mri];
 }
 
-int
-MidiTrackPattern::to_rrri (int rowi) const
+RowIdx
+MidiTrackPattern::to_rrri (RowIdx rowi) const
 {
 	return to_rrri (rowi, to_mri (rowi));
 }
 
-int
-MidiTrackPattern::to_mri (int rowi) const
+MriIdx
+MidiTrackPattern::to_mri (RowIdx rowi) const
 {
 	// Disgard is out of midi track pattern range
 	if (!BasePattern::is_defined (rowi)) {
@@ -380,7 +380,7 @@ MidiTrackPattern::is_empty (const IDParameter& id_param) const
 }
 
 const MidiRegionAutomationPattern*
-MidiTrackPattern::region_automation_pattern (int& rrri, int rowi, int mri, const IDParameter& id_param) const
+MidiTrackPattern::region_automation_pattern (RowIdx& rrri, RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
 	if (!TrackerUtils::is_region_automation (id_param.second)) {
 		return nullptr;
@@ -400,9 +400,9 @@ MidiTrackPattern::region_automation_pattern (int& rrri, int rowi, int mri, const
 }
 
 MidiRegionAutomationPattern*
-MidiTrackPattern::region_automation_pattern (int& rrri, int rowi, int mri, const IDParameter& id_param)
+MidiTrackPattern::region_automation_pattern (RowIdx& rrri, RowIdx rowi, MriIdx mri, const IDParameter& id_param)
 {
-	int rrri_c;
+	RowIdx rrri_c;
 	const MidiRegionAutomationPattern* mrap = std::as_const (*this).region_automation_pattern (rrri_c, rowi, mri, id_param);
 	if (mrap) {
 		rrri = rrri_c;
@@ -411,9 +411,9 @@ MidiTrackPattern::region_automation_pattern (int& rrri, int rowi, int mri, const
 }
 
 std::vector<Temporal::BBT_Time>
-MidiTrackPattern::get_automation_bbt_seq (int rowi, int mri, const IDParameter& id_param) const
+MidiTrackPattern::get_automation_bbt_seq (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
-	int rrri;
+	RowIdx rrri;
 	if (const MidiRegionAutomationPattern* mrap = region_automation_pattern (rrri, rowi, mri, id_param)) {
 		return mrap->get_automation_bbt_seq (rrri, id_param.second);
 	}
@@ -421,9 +421,9 @@ MidiTrackPattern::get_automation_bbt_seq (int rowi, int mri, const IDParameter& 
 }
 
 std::pair<double, bool>
-MidiTrackPattern::get_automation_value (int rowi, int mri, const IDParameter& id_param) const
+MidiTrackPattern::get_automation_value (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
-	int rrri;
+	RowIdx rrri;
 	if (const MidiRegionAutomationPattern* mrap = region_automation_pattern (rrri, rowi, mri, id_param)) {
 		return mrap->get_automation_value (rrri, id_param.second);
 	}
@@ -431,9 +431,9 @@ MidiTrackPattern::get_automation_value (int rowi, int mri, const IDParameter& id
 }
 
 std::vector<double>
-MidiTrackPattern::get_automation_value_seq (int rowi, int mri, const IDParameter& id_param) const
+MidiTrackPattern::get_automation_value_seq (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
-	int rrri;
+	RowIdx rrri;
 	if (const MidiRegionAutomationPattern* mrap = region_automation_pattern (rrri, rowi, mri, id_param)) {
 		return mrap->get_automation_value_seq (rrri, id_param.second);
 	}
@@ -441,9 +441,9 @@ MidiTrackPattern::get_automation_value_seq (int rowi, int mri, const IDParameter
 }
 
 double
-MidiTrackPattern::get_automation_interpolation_value (int rowi, int mri, const IDParameter& id_param) const
+MidiTrackPattern::get_automation_interpolation_value (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
-	int rrri;
+	RowIdx rrri;
 	if (const MidiRegionAutomationPattern* mrap = region_automation_pattern (rrri, rowi, mri, id_param)) {
 		return mrap->get_automation_interpolation_value (rrri, id_param.second);
 	}
@@ -451,9 +451,9 @@ MidiTrackPattern::get_automation_interpolation_value (int rowi, int mri, const I
 }
 
 void
-MidiTrackPattern::set_automation_value (double val, int rowi, int mri, const IDParameter& id_param, int delay)
+MidiTrackPattern::set_automation_value (double val, RowIdx rowi, MriIdx mri, const IDParameter& id_param, int delay)
 {
-	int rrri;
+	RowIdx rrri;
 	if (MidiRegionAutomationPattern* mrap = region_automation_pattern (rrri, rowi, mri, id_param)) {
 		return mrap->set_automation_value (val, rrri, id_param.second, delay);
 	}
@@ -461,9 +461,9 @@ MidiTrackPattern::set_automation_value (double val, int rowi, int mri, const IDP
 }
 
 void
-MidiTrackPattern::delete_automation_value (int rowi, int mri, const IDParameter& id_param)
+MidiTrackPattern::delete_automation_value (RowIdx rowi, MriIdx mri, const IDParameter& id_param)
 {
-	int rrri;
+	RowIdx rrri;
 	if (MidiRegionAutomationPattern* mrap = region_automation_pattern (rrri, rowi, mri, id_param)) {
 		return mrap->delete_automation_value (rrri, id_param.second);
 	}
@@ -471,9 +471,9 @@ MidiTrackPattern::delete_automation_value (int rowi, int mri, const IDParameter&
 }
 
 std::pair<int, bool>
-MidiTrackPattern::get_automation_delay (int rowi, int mri, const IDParameter& id_param) const
+MidiTrackPattern::get_automation_delay (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
-	int rrri;
+	RowIdx rrri;
 	if (const MidiRegionAutomationPattern* mrap = region_automation_pattern (rrri, rowi, mri, id_param)) {
 		return mrap->get_automation_delay (rrri, id_param.second);
 	}
@@ -481,9 +481,9 @@ MidiTrackPattern::get_automation_delay (int rowi, int mri, const IDParameter& id
 }
 
 std::vector<int>
-MidiTrackPattern::get_automation_delay_seq (int rowi, int mri, const IDParameter& id_param) const
+MidiTrackPattern::get_automation_delay_seq (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
-	int rrri;
+	RowIdx rrri;
 	if (const MidiRegionAutomationPattern* mrap = region_automation_pattern (rrri, rowi, mri, id_param)) {
 		return mrap->get_automation_delay_seq (rrri, id_param.second);
 	}
@@ -491,9 +491,9 @@ MidiTrackPattern::get_automation_delay_seq (int rowi, int mri, const IDParameter
 }
 
 void
-MidiTrackPattern::set_automation_delay (int delay, int rowi, int mri, const IDParameter& id_param)
+MidiTrackPattern::set_automation_delay (int delay, RowIdx rowi, MriIdx mri, const IDParameter& id_param)
 {
-	int rrri;
+	RowIdx rrri;
 	if (MidiRegionAutomationPattern* mrap = region_automation_pattern (rrri, rowi, mri, id_param)) {
 		return mrap->set_automation_delay (delay, rrri, id_param.second);
 	}
@@ -501,21 +501,21 @@ MidiTrackPattern::set_automation_delay (int delay, int rowi, int mri, const IDPa
 }
 
 Temporal::Beats
-MidiTrackPattern::region_relative_beats (int rowi, int mri, int delay) const
+MidiTrackPattern::region_relative_beats (RowIdx rowi, MriIdx mri, int delay) const
 {
 	return mrps[mri]->region_relative_beats_at_row (to_rrri (rowi, mri), delay);
 }
 
 int64_t
-MidiTrackPattern::region_relative_delay_ticks (const Temporal::Beats& event_time, int rowi, int mri) const
+MidiTrackPattern::region_relative_delay_ticks (const Temporal::Beats& event_time, RowIdx rowi, MriIdx mri) const
 {
 	return mrps[mri]->region_relative_delay_ticks_at_row (event_time, to_rrri (rowi, mri));
 }
 
 bool
-MidiTrackPattern::is_automation_displayable (int rowi, int mri, const IDParameter& id_param) const
+MidiTrackPattern::is_automation_displayable (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
-	int rrri;
+	RowIdx rrri;
 	if (const MidiRegionAutomationPattern* mrap = region_automation_pattern (rrri, rowi, mri, id_param)) {
 		return mrap->is_displayable (rrri, id_param.second);
 	}
@@ -523,9 +523,9 @@ MidiTrackPattern::is_automation_displayable (int rowi, int mri, const IDParamete
 }
 
 size_t
-MidiTrackPattern::control_events_count (int rowi, int mri, const IDParameter& id_param) const
+MidiTrackPattern::control_events_count (RowIdx rowi, MriIdx mri, const IDParameter& id_param) const
 {
-	int rrri;
+	RowIdx rrri;
 	if (const MidiRegionAutomationPattern* mrap = region_automation_pattern (rrri, rowi, mri, id_param)) {
 		return mrap->control_events_count (rrri, id_param.second);
 	}
@@ -544,7 +544,7 @@ MidiTrackPattern::find_midi_region_pattern (MidiRegionPtr midi_region)
 }
 
 bool
-MidiTrackPattern::is_integer (int mri, const IDParameter& id_param) const
+MidiTrackPattern::is_integer (MriIdx mri, const IDParameter& id_param) const
 {
 	if (TrackerUtils::is_region_automation (id_param.second) && 0 <= mri && mri < (int)mrps.size ()) {
 		return mrps[mri]->mrap.is_integer (id_param.second);
@@ -553,9 +553,9 @@ MidiTrackPattern::is_integer (int mri, const IDParameter& id_param) const
 }
 
 double
-MidiTrackPattern::lower (int rowi, const IDParameter& id_param) const
+MidiTrackPattern::lower (RowIdx rowi, const IDParameter& id_param) const
 {
-	int rrri;
+	RowIdx rrri;
 	if (const MidiRegionAutomationPattern* mrap = region_automation_pattern (rrri, rowi, to_mri (rowi), id_param)) {
 		return mrap->lower (id_param.second);
 	}
@@ -563,9 +563,9 @@ MidiTrackPattern::lower (int rowi, const IDParameter& id_param) const
 }
 
 double
-MidiTrackPattern::upper (int rowi, const IDParameter& id_param) const
+MidiTrackPattern::upper (RowIdx rowi, const IDParameter& id_param) const
 {
-	int rrri;
+	RowIdx rrri;
 	if (const MidiRegionAutomationPattern* mrap = region_automation_pattern (rrri, rowi, to_mri (rowi), id_param)) {
 		return mrap->upper (id_param.second);
 	}
