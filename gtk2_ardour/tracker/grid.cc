@@ -1262,7 +1262,11 @@ Grid::rebuild_schema (size_t nauto_hint)
 
 	// The model rows were just dropped: force the left/right separator colors to
 	// be reapplied even if neither the track colors nor the row count changed.
+	// The per-track cache must be cleared too, otherwise a track that is skipped
+	// while disabled (or while its time axis view is unavailable) can later be
+	// considered up to date even though every row of the new model is empty.
 	_left_right_separator_nrows = -1;
+	_left_right_separator_color.clear ();
 
 	// Resize dynamic lookup tables.
 	ensure_size_2d (note_colnums, ntracks, nnotes);
@@ -1895,7 +1899,10 @@ Grid::redisplay_left_right_separator_columns ()
 	for (size_t mti = 0; mti < pattern.tps.size () && mti < left_separator_columns.size (); mti++) {
 		redisplay_left_right_separator_columns (mti, force);
 	}
-	_left_right_separator_nrows = pattern.global_nrows;
+	// Only record the rows that were actually present and painted.  If the
+	// model is ever shorter than the pattern, this keeps the next redisplay
+	// from skipping the rows that have not been added yet.
+	_left_right_separator_nrows = std::min (pattern.global_nrows, (int)model->children ().size ());
 }
 
 void
@@ -1908,10 +1915,22 @@ Grid::redisplay_left_right_separator_columns (int mti, bool force)
 		return;
 	}
 
+	// Forget the cached color when a track cannot be painted.  Otherwise, if rows
+	// are added (or the model is rebuilt) while the track is disabled or its
+	// time axis view is not available, a later redisplay would see an unchanged
+	// color and skip the rows that still have an empty (black) separator
+	// background.
+	auto invalidate_cache = [&] () {
+		if (mti < (int)_left_right_separator_color.size ()) {
+			_left_right_separator_color[mti].clear ();
+		}
+	};
+
 	// A track pattern from a previous session (or a previously selected track)
 	// may still be present but disabled.  Do not try to look up its time axis
 	// view in the current editor: it does not exist there.
 	if (!pattern.tps[mti]->enabled || !pattern.tps[mti]->track) {
+		invalidate_cache ();
 		return;
 	}
 
@@ -1921,6 +1940,7 @@ Grid::redisplay_left_right_separator_columns (int mti, bool force)
 	TimeAxisView* tav =
 		tracker_editor.public_editor.time_axis_view_from_stripable (pattern.tps[mti]->track);
 	if (!tav) {
+		invalidate_cache ();
 		return;
 	}
 	const std::string color = gdk_color_to_string (tav->color ().gobj ());
