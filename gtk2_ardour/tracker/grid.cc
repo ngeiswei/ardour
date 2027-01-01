@@ -122,7 +122,6 @@ Grid::Grid (TrackerEditor& te)
 	, _force_full_redisplay (false)
 	, _restore_row_idx (BasePattern::INVALID_ROW)
 	, _fresh_rows (false)
-	, _left_right_separator_nrows (-1)
 	, _preview_row_idx (BasePattern::INVALID_ROW)
 	, _subgrid_selector (te)
 {
@@ -273,8 +272,6 @@ Grid::GridModelColumns::GridModelColumns ()
 void
 Grid::GridModelColumns::ensure_tracks (size_t ntracks, size_t nnotes, size_t nauto)
 {
-	ensure_size (_left_right_separator_background_color, ntracks);
-	ensure_size (left_separator, ntracks);
 	ensure_size (region_name, ntracks);
 
 	ensure_size_2d (note_name, ntracks, nnotes);
@@ -305,7 +302,6 @@ Grid::GridModelColumns::ensure_tracks (size_t ntracks, size_t nnotes, size_t nau
 	ensure_size_2d (_automation_delay_attributes, ntracks, nauto);
 	ensure_size_2d (_automation_empty, ntracks, nauto);
 
-	ensure_size (right_separator, ntracks);
 	ensure_size (track_separator, ntracks);
 }
 
@@ -317,8 +313,6 @@ Grid::GridModelColumns::add_all_columns (size_t ntracks, size_t nnotes, size_t n
 	// so only the per-track columns are registered here.
 
 	for (size_t mti = 0; mti < ntracks; mti++) {
-		add (_left_right_separator_background_color[mti]);
-		add (left_separator[mti]);
 		add (region_name[mti]);
 
 		for (size_t cgi = 0; cgi < nnotes; cgi++) {
@@ -353,7 +347,6 @@ Grid::GridModelColumns::add_all_columns (size_t ntracks, size_t nnotes, size_t n
 			add (_automation_empty[mti][cgi]);
 		}
 
-		add (right_separator[mti]);
 		add (track_separator[mti]);
 	}
 }
@@ -718,12 +711,6 @@ Grid::redisplay_visible_note ()
 	tracker_editor.grid_header->align_deferred ();
 }
 
-void
-Grid::redisplay_visible_left_separator (int mti) const
-{
-	left_separator_columns[mti]->set_visible (pattern.tps[mti]->enabled);
-}
-
 int
 Grid::note_colnum (int mti, int cgi) const
 {
@@ -988,12 +975,6 @@ Grid::automation_separator_colnum (int mti, int cgi) const
 	return automation_separator_colnums[mti][cgi];
 }
 
-void
-Grid::redisplay_visible_right_separator (int mti) const
-{
-	right_separator_columns[mti]->set_visible (pattern.tps[mti]->enabled);
-}
-
 bool
 Grid::is_hex () const
 {
@@ -1016,11 +997,10 @@ void
 Grid::init_columns ()
 {
 	for (size_t mti = 0; mti < pattern.tps.size (); mti++) {
-		if (mti < left_separator_columns.size ()) {
+		if (mti < region_name_columns.size ()) {
 			continue;
 		}
 
-		left_separator_columns.push_back (nullptr);
 		region_name_columns.push_back (nullptr);
 		note_columns.emplace_back ();
 		channel_columns.emplace_back ();
@@ -1030,7 +1010,7 @@ Grid::init_columns ()
 		automation_columns.emplace_back ();
 		automation_delay_columns.emplace_back ();
 		automation_separator_columns.emplace_back ();
-		right_separator_columns.push_back (nullptr);
+		right_padding_columns.push_back (nullptr);
 		track_separator_columns.push_back (nullptr);
 	}
 }
@@ -1215,7 +1195,6 @@ Grid::rebuild_schema (size_t nauto_hint)
 	// Destroy old TreeView column widgets and clear all containers so that
 	// setup_data_columns() performs a fresh build.
 	time_column.reset ();
-	left_separator_columns.clear ();
 	region_name_columns.clear ();
 	note_columns.clear ();
 	channel_columns.clear ();
@@ -1225,7 +1204,7 @@ Grid::rebuild_schema (size_t nauto_hint)
 	automation_columns.clear ();
 	automation_delay_columns.clear ();
 	automation_separator_columns.clear ();
-	right_separator_columns.clear ();
+	right_padding_columns.clear ();
 	track_separator_columns.clear ();
 	gain_columns.clear ();
 	trim_columns.clear ();
@@ -1267,7 +1246,6 @@ Grid::rebuild_schema (size_t nauto_hint)
 	// Re-create widget containers pre-sized to the new capacities so that
 	// setup_data_columns() can assign by index ([mti][cgi] = ...).
 	for (size_t mti = 0; mti < ntracks; mti++) {
-		left_separator_columns.push_back (nullptr);
 		region_name_columns.push_back (nullptr);
 		note_columns.emplace_back (nnotes);
 		channel_columns.emplace_back (nnotes);
@@ -1277,7 +1255,7 @@ Grid::rebuild_schema (size_t nauto_hint)
 		automation_columns.emplace_back (nauto);
 		automation_delay_columns.emplace_back (nauto);
 		automation_separator_columns.emplace_back (nauto);
-		right_separator_columns.push_back (nullptr);
+		right_padding_columns.push_back (nullptr);
 		track_separator_columns.push_back (nullptr);
 	}
 
@@ -1313,13 +1291,8 @@ Grid::rebuild_schema (size_t nauto_hint)
 	_fresh_rows = true;
 	set_models ();
 
-	// The model rows were just dropped: force the left/right separator colors to
-	// be reapplied even if neither the track colors nor the row count changed.
-	// The per-track cache must be cleared too, otherwise a track that is skipped
-	// while disabled (or while its time axis view is unavailable) can later be
-	// considered up to date even though every row of the new model is empty.
-	_left_right_separator_nrows = -1;
-	_left_right_separator_color.clear ();
+	// The model rows were just dropped: the per-track separator colour cache is
+	// no longer used.
 
 	// Resize dynamic lookup tables.
 	ensure_size_2d (note_colnums, ntracks, nnotes);
@@ -1419,10 +1392,6 @@ Grid::rebuild_schema (size_t nauto_hint)
 	redisplay_visible_velocity ();
 	redisplay_visible_delay ();
 	redisplay_visible_note_separator ();
-	for (size_t mti = 0; mti < ntracks; mti++) {
-		redisplay_visible_left_separator (mti);
-		redisplay_visible_right_separator (mti);
-	}
 	redisplay_track_separator_columns ();
 
 	// Map the saved cursor track back to its new mti, if it is still visible.
@@ -1833,7 +1802,6 @@ Grid::redisplay_grid ()
 	redisplay_visible_automation ();
 	redisplay_visible_automation_separator ();
 
-	redisplay_left_right_separator_columns ();
 	tracker_editor.grid_header->align_deferred ();
 
 	// Save pattern to prev_pattern for subsequent phenomenal diff calculation.
@@ -2014,99 +1982,6 @@ Grid::redisplay_track_separator_columns ()
 	}
 }
 
-void
-Grid::redisplay_left_right_separator_columns ()
-{
-	if (!model) {
-		return;
-	}
-
-	// If the number of rows changed, every row must (re)get its separator
-	// color.  Otherwise only the tracks whose color changed need updating.
-	const bool force = pattern.global_nrows != _left_right_separator_nrows;
-	for (size_t mti = 0; mti < pattern.tps.size () && mti < left_separator_columns.size (); mti++) {
-		redisplay_left_right_separator_columns (mti, force);
-	}
-	// Only record the rows that were actually present and painted.  If the
-	// model is ever shorter than the pattern, this keeps the next redisplay
-	// from skipping the rows that have not been added yet.
-	_left_right_separator_nrows = std::min (pattern.global_nrows, (int)model->children ().size ());
-}
-
-void
-Grid::redisplay_left_right_separator_columns (int mti, bool force)
-{
-	if (!model) {
-		return;
-	}
-	if (mti < 0 || mti >= (int)pattern.tps.size () || mti >= (int)left_separator_columns.size ()) {
-		return;
-	}
-
-	// Forget the cached color when a track cannot be painted.  Otherwise, if rows
-	// are added (or the model is rebuilt) while the track is disabled or its
-	// time axis view is not available, a later redisplay would see an unchanged
-	// color and skip the rows that still have an empty (black) separator
-	// background.
-	auto invalidate_cache = [&] () {
-		if (mti < (int)_left_right_separator_color.size ()) {
-			_left_right_separator_color[mti].clear ();
-		}
-	};
-
-	// A track pattern from a previous session (or a previously selected track)
-	// may still be present but disabled.  Do not try to look up its time axis
-	// view in the current editor: it does not exist there.
-	if (!pattern.tps[mti]->enabled || !pattern.tps[mti]->track) {
-		invalidate_cache ();
-		return;
-	}
-
-	// Display track color for background.  The color is the same for every row
-	// of the track, so compute it once and remember it, so that an unchanged
-	// track can skip the whole row loop.
-	TimeAxisView* tav =
-		tracker_editor.public_editor.time_axis_view_from_stripable (pattern.tps[mti]->track);
-	if (!tav) {
-		invalidate_cache ();
-		return;
-	}
-	const std::string color = gdk_color_to_string (tav->color ().gobj ());
-	if (!force && mti < (int)_left_right_separator_color.size () && _left_right_separator_color[mti] == color) {
-		return;
-	}
-	if ((int)_left_right_separator_color.size () <= mti) {
-		_left_right_separator_color.resize (pattern.tps.size ());
-	}
-	_left_right_separator_color[mti] = color;
-
-	// NOTE: the separator *width* is no longer adjusted here.  It is done
-	// separately by GridHeader::align(), which runs deferred (after the
-	// TreeView has been laid out) so that it uses the natural widths of the
-	// filled columns rather than the transient 0-width state right after
-	// a schema rebuild.
-	TreeModel::Children::iterator row_it = model->children ().begin ();
-	const int nrows = std::min (pattern.global_nrows, (int)model->children ().size ());
-	for (int row_idx = 0; row_idx < nrows; row_idx++, ++row_it) {
-		Gtk::TreeModel::Row row = *row_it;
-		set_cell (row, columns->_left_right_separator_background_color[mti], color);
-	}
-}
-
-void
-Grid::redisplay_left_right_separator_columns (TrackPtr track)
-{
-	for (size_t mti = 0; mti < pattern.tps.size (); ++mti) {
-		if (pattern.tps[mti]->track == track) {
-			redisplay_left_right_separator_columns (mti, true);
-			// Refresh the region boundary overlay, whose colour follows the
-			// track colour.
-			queue_draw ();
-			return;
-		}
-	}
-}
-
 std::set<int>
 Grid::region_boundary_rows (int mti) const
 {
@@ -2140,8 +2015,7 @@ Grid::on_grid_expose (GdkEventExpose* ev)
 {
 	// Only overlay the scrolling content window; expose events for the tree
 	// view's frame window must be left untouched.
-	if (!model || pattern.global_nrows == 0 ||
-	    left_separator_columns.size () < pattern.tps.size ()) {
+	if (!model || pattern.global_nrows == 0) {
 		return false;
 	}
 	Glib::RefPtr<Gdk::Window> bin_window = get_bin_window ();
@@ -2158,39 +2032,97 @@ Grid::on_grid_expose (GdkEventExpose* ev)
 		return false;
 	}
 
+	// Any visible column can provide the row y coordinates.
+	Gtk::TreeViewColumn* y_col = nullptr;
+	const std::vector<Gtk::TreeViewColumn*> all_columns = get_columns ();
+	for (Gtk::TreeViewColumn* column : all_columns) {
+		if (column && column->get_visible ()) {
+			y_col = column;
+			break;
+		}
+	}
+	if (!y_col) {
+		return false;
+	}
+
+	const std::vector<std::pair<int, int> > ranges = track_x_ranges ();
+	if (ranges.empty ()) {
+		return false;
+	}
+
+	// Calibrate the cumulative column x coordinates against the actual bin
+	// window position of the first visible column (normally zero).
+	int y_col_x = 0;
+	for (Gtk::TreeViewColumn* column : all_columns) {
+		if (column == y_col) {
+			break;
+		}
+		if (column && column->get_visible ()) {
+			y_col_x += column->get_width ();
+		}
+	}
+
 	Cairo::RefPtr<Cairo::Context> cr = bin_window->create_cairo_context ();
 	cr->save ();
 	cr->rectangle (ev->area.x, ev->area.y, ev->area.width, ev->area.height);
 	cr->clip ();
 
-	// The x extent of a track does not depend on the row, and there is no
-	// horizontal scrolling, so it is enough to query it once, using the first
-	// row.
 	const Gtk::TreeModel::Path first_path = to_path (0);
+	Gdk::Rectangle first_rect;
+	Gdk::Rectangle last_rect;
+	tv->get_background_area (first_path, *y_col, first_rect);
+	tv->get_background_area (to_path (nrows - 1), *y_col, last_rect);
+	const double y_top = first_rect.get_y ();
+	const double y_bottom = last_rect.get_y () + last_rect.get_height ();
+	const int x_offset = first_rect.get_x () - y_col_x;
 
-	for (size_t mti = 0; mti < pattern.tps.size () && mti < left_separator_columns.size (); mti++) {
+	std::vector<double> dashes;
+	dashes.push_back (6.0);
+	dashes.push_back (6.0);
+
+	// Solid vertical line at each edge of every track band. These replace the
+	// old solid colour separator columns. The horizontal region boundaries
+	// below stay dashed, but the vertical track boundaries are plain lines.
+	std::vector<double> solid_line;
+	cr->set_dash (solid_line, 0.0);
+	cr->set_line_width (2.0);
+	for (size_t mti = 0; mti < pattern.tps.size () && mti < ranges.size (); mti++) {
+		if (!pattern.tps[mti]->enabled || !pattern.tps[mti]->track) {
+			continue;
+		}
+
+		const int left = ranges[mti].first;
+		const int right = ranges[mti].second;
+		if (right <= left) {
+			continue;
+		}
+
+		const Gdk::Color color = gdk_color_from_rgba (pattern.tps[mti]->track->color ());
+		cr->set_source_rgba (color.get_red_p (), color.get_green_p (), color.get_blue_p (), 1.0);
+
+		cr->move_to (left + x_offset + 0.5, y_top);
+		cr->line_to (left + x_offset + 0.5, y_bottom);
+		cr->move_to (right + x_offset - 0.5, y_top);
+		cr->line_to (right + x_offset - 0.5, y_bottom);
+		cr->stroke ();
+	}
+
+	// Horizontal dashed region boundaries, spanning the track band including its
+	// neutral padding column.
+	for (size_t mti = 0; mti < pattern.tps.size () && mti < ranges.size (); mti++) {
 		const std::set<int> rows = region_boundary_rows (mti);
 		if (rows.empty ()) {
 			continue;
 		}
 
-		// Track colour, matching the left/right separator columns.
-		auto* tav = tracker_editor.public_editor.time_axis_view_from_stripable (pattern.tps[mti]->track);
-		if (!tav) {
+		const int left = ranges[mti].first;
+		const int right = ranges[mti].second;
+		if (right <= left) {
 			continue;
 		}
-		const Gdk::Color color = tav->color ();
 
-		// Horizontal extent of the track.
-		Gdk::Rectangle left_rect;
-		tv->get_background_area (first_path, *left_separator_columns[mti], left_rect);
-		const double x = left_rect.get_x ();
-		const double w = get_track_width (mti);
-
+		const Gdk::Color color = gdk_color_from_rgba (pattern.tps[mti]->track->color ());
 		cr->set_source_rgba (color.get_red_p (), color.get_green_p (), color.get_blue_p (), 1.0);
-		std::vector<double> dashes;
-		dashes.push_back (6.0);
-		dashes.push_back (6.0);
 		cr->set_dash (dashes, 0.0);
 		cr->set_line_width (2.0);
 
@@ -2200,18 +2132,18 @@ Grid::on_grid_expose (GdkEventExpose* ev)
 			double y;
 			if (row < nrows) {
 				// Boundary between two rows: draw on the top edge of the row.
-				tv->get_background_area (to_path (row), *left_separator_columns[mti], r);
+				tv->get_background_area (to_path (row), *y_col, r);
 				y = r.get_y () + 0.5;
 			} else if (row == nrows) {
 				// A region ending exactly at the bottom of the grid: draw on the
 				// bottom edge of the last row.
-				tv->get_background_area (to_path (nrows - 1), *left_separator_columns[mti], r);
+				tv->get_background_area (to_path (nrows - 1), *y_col, r);
 				y = r.get_y () + r.get_height () - 0.5;
 			} else {
 				continue;
 			}
-			cr->move_to (x, y);
-			cr->line_to (x + w, y);
+			cr->move_to (left + x_offset, y);
+			cr->line_to (right + x_offset, y);
 		}
 		cr->stroke ();
 	}
@@ -2222,16 +2154,17 @@ Grid::on_grid_expose (GdkEventExpose* ev)
 }
 
 void
-Grid::set_right_separator_width (int mti, int width)
+Grid::set_right_padding_width (int mti, int width)
 {
-	right_separator_columns[mti]->set_min_width (width);
-	right_separator_columns[mti]->set_max_width (width);
+	right_padding_columns[mti]->set_min_width (width);
+	right_padding_columns[mti]->set_max_width (width);
+	right_padding_columns[mti]->set_visible (width > 0 && pattern.tps[mti]->enabled);
 }
 
 int
-Grid::get_track_width_without_right (int mti) const
+Grid::get_track_content_width (int mti) const
 {
-	return get_track_width (mti) - get_right_separator_width (mti);
+	return get_track_width (mti) - get_right_padding_width (mti);
 }
 
 void
@@ -3783,7 +3716,6 @@ int
 Grid::get_track_width (int mti) const
 {
 	int width = 0;
-	width += left_separator_columns[mti]->get_width ();
 	if (region_name_columns[mti]->get_visible ()) {
 		width += region_name_columns[mti]->get_width ();
 	}
@@ -3815,20 +3747,79 @@ Grid::get_track_width (int mti) const
 			width += automation_separator_columns[mti][cgi]->get_width ();
 		}
 	}
-	width += right_separator_columns[mti]->get_width ();
+	if (right_padding_columns[mti]->get_visible ()) {
+		width += right_padding_columns[mti]->get_width ();
+	}
 	return width;
 }
 
 int
-Grid::get_right_separator_width (int mti) const
+Grid::get_right_padding_width (int mti) const
 {
-	return right_separator_columns[mti]->get_width ();
+	return right_padding_columns[mti]->get_visible () ?
+		right_padding_columns[mti]->get_width () : 0;
 }
 
 int
 Grid::get_track_separator_width () const
 {
 	return TRACK_SEPARATOR_WIDTH;
+}
+
+std::vector<std::pair<int, int> >
+Grid::track_x_ranges () const
+{
+	std::vector<std::pair<int, int> > ranges;
+	ranges.reserve (pattern.tps.size ());
+
+	int x = 0;
+	for (size_t mti = 0; mti < pattern.tps.size (); ++mti) {
+		const int left = x;
+
+		if (region_name_columns[mti]->get_visible ()) {
+			x += region_name_columns[mti]->get_width ();
+		}
+		for (size_t cgi = 0; cgi < note_columns[mti].size (); cgi++) {
+			if (note_columns[mti][cgi]->get_visible ()) {
+				x += note_columns[mti][cgi]->get_width ();
+			}
+			if (channel_columns[mti][cgi]->get_visible ()) {
+				x += channel_columns[mti][cgi]->get_width ();
+			}
+			if (velocity_columns[mti][cgi]->get_visible ()) {
+				x += velocity_columns[mti][cgi]->get_width ();
+			}
+			if (delay_columns[mti][cgi]->get_visible ()) {
+				x += delay_columns[mti][cgi]->get_width ();
+			}
+			if (note_separator_columns[mti][cgi]->get_visible ()) {
+				x += note_separator_columns[mti][cgi]->get_width ();
+			}
+		}
+		for (size_t cgi = 0; cgi < automation_columns[mti].size (); cgi++) {
+			if (automation_columns[mti][cgi]->get_visible ()) {
+				x += automation_columns[mti][cgi]->get_width ();
+			}
+			if (automation_delay_columns[mti][cgi]->get_visible ()) {
+				x += automation_delay_columns[mti][cgi]->get_width ();
+			}
+			if (automation_separator_columns[mti][cgi]->get_visible ()) {
+				x += automation_separator_columns[mti][cgi]->get_width ();
+			}
+		}
+		if (right_padding_columns[mti]->get_visible ()) {
+			x += right_padding_columns[mti]->get_width ();
+		}
+
+		ranges.push_back (std::make_pair (left, x));
+
+		if (mti < track_separator_columns.size () &&
+		    track_separator_columns[mti]->get_visible ()) {
+			x += track_separator_columns[mti]->get_width ();
+		}
+	}
+
+	return ranges;
 }
 
 std::string
@@ -5915,13 +5906,10 @@ Grid::setup_data_columns ()
 {
 	for (size_t mti = 0; mti < pattern.tps.size (); mti++) {
 		if (mti < gain_columns.size ()) {
-			redisplay_visible_left_separator (mti);
-			redisplay_visible_right_separator (mti);
 			redisplay_track_separator (mti);
 			continue;
 		}
 
-		setup_left_separator_column (mti);
 		setup_region_name_column (mti);
 
 		// Setup column info
@@ -5949,7 +5937,7 @@ Grid::setup_data_columns ()
 			setup_automation_separator_column (mti, cgi);
 		}
 
-		setup_right_separator_column (mti);
+		setup_right_padding_column (mti);
 		setup_track_separator_column (mti);
 	}
 
@@ -6095,19 +6083,68 @@ Grid::setup_init_col ()
 }
 
 void
-Grid::setup_left_separator_column (int mti)
+Grid::setup_right_padding_column (int mti)
 {
-	left_separator_columns[mti] = std::make_unique<TreeViewColumn> ("", columns->left_separator[mti]);
-	CellRenderer* left_separator_cellrenderer = left_separator_columns[mti]->get_first_cell_renderer ();
+	right_padding_columns[mti] = std::make_unique<TreeViewColumn> ();
+	Gtk::CellRendererText* padding_renderer =
+		Gtk::manage (new Gtk::CellRendererText ());
+	padding_renderer->property_text () = " ";
+	padding_renderer->property_xpad () = 0;
+	padding_renderer->property_ypad () = 0;
+	padding_renderer->property_cell_background () = background_color_str;
+	right_padding_columns[mti]->pack_start (*padding_renderer, true);
 
-	// Link to color attributes
-	left_separator_columns[mti]->add_attribute (left_separator_cellrenderer->property_cell_background (), columns->_left_right_separator_background_color[mti]);
+	// Paint the padding like a normal tracker background cell, so it follows
+	// the row background (including beat and bar shading), the current-line
+	// highlight, and the undefined-region colour.
+	right_padding_columns[mti]->set_cell_data_func (*padding_renderer,
+		sigc::bind (sigc::mem_fun (*this, &Grid::padding_cell_data), mti));
 
-	// Set width
-	left_separator_columns[mti]->set_min_width (LEFT_RIGHT_SEPARATOR_WIDTH);
-	left_separator_columns[mti]->set_max_width (LEFT_RIGHT_SEPARATOR_WIDTH);
+	// Starts hidden; GridHeader::align() gives it the width needed to match
+	// the track header's minimum width.
+	right_padding_columns[mti]->set_min_width (0);
+	right_padding_columns[mti]->set_max_width (0);
+	right_padding_columns[mti]->set_visible (false);
 
-	append_column (*left_separator_columns[mti]);
+	append_column (*right_padding_columns[mti]);
+}
+
+void
+Grid::padding_cell_data (Gtk::CellRenderer* renderer, const Gtk::TreeModel::iterator& iter, int mti)
+{
+	Gtk::CellRendererText* text_renderer = dynamic_cast<Gtk::CellRendererText*> (renderer);
+	if (!text_renderer || !iter) {
+		return;
+	}
+
+	const int row_idx = to_row_index (model->get_path (iter));
+	if (row_idx == BasePattern::INVALID_ROW) {
+		return;
+	}
+
+	Gtk::TreeModel::Row row = *iter;
+	std::string color = row.get_value (columns->_background_color);
+	if (color.empty ()) {
+		color = background_color_str;
+	}
+
+	// Follow the current-line highlight. For MIDI tracks it applies only where
+	// the track has a defined region; outside a region, use the undefined/base
+	// colour without the current-line highlight, matching the note cells.
+	// Audio tracks have no MIDI regions, so they always follow the row and
+	// current-line colours.
+	if (row_idx == _preview_row_idx) {
+		color = preview_row_color_str;
+	} else if (row_idx == current_row_idx) {
+		color = step_edit () ? current_edit_row_color_str : current_row_color_str;
+	}
+
+	if (pattern.tps[mti]->is_midi_track_pattern () &&
+	    !is_region_defined (row_idx, mti)) {
+		color = gtk_bases_color_str;
+	}
+
+	text_renderer->property_cell_background () = color;
 }
 
 void
@@ -6305,22 +6342,6 @@ Grid::setup_automation_separator_column (int mti, int cgi)
 	automation_separator_columns[mti][cgi]->set_max_width (GROUP_SEPARATOR_WIDTH);
 
 	append_column (*automation_separator_columns[mti][cgi]);
-}
-
-void
-Grid::setup_right_separator_column (int mti)
-{
-	right_separator_columns[mti] = std::make_unique<TreeViewColumn> ("", columns->right_separator[mti]);
-	CellRenderer* right_separator_cellrenderer = right_separator_columns[mti]->get_first_cell_renderer ();
-
-	// Link to color attributes
-	right_separator_columns[mti]->add_attribute (right_separator_cellrenderer->property_cell_background (), columns->_left_right_separator_background_color[mti]);
-
-	// Set width
-	right_separator_columns[mti]->set_min_width (LEFT_RIGHT_SEPARATOR_WIDTH);
-	right_separator_columns[mti]->set_max_width (LEFT_RIGHT_SEPARATOR_WIDTH);
-
-	append_column (*right_separator_columns[mti]);
 }
 
 void

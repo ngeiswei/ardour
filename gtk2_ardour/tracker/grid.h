@@ -21,6 +21,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <sigc++/connection.h>
@@ -53,7 +54,6 @@ namespace Tracker {
 
 // The number of columns is no longer hard-limited.  Columns are allocated
 // on demand.
-#define LEFT_RIGHT_SEPARATOR_WIDTH 16
 #define GROUP_SEPARATOR_WIDTH 8
 #define TRACK_SEPARATOR_WIDTH 8
 
@@ -86,8 +86,6 @@ public:
 		Gtk::TreeModelColumn<std::string> _time_background_color;
 		// TODO: maybe use a row_idx column to rapidely retrieve the row_idx of a row
 		Gtk::TreeModelColumn<std::string> time;
-		std::vector<Gtk::TreeModelColumn<std::string> > _left_right_separator_background_color;
-		std::vector<Gtk::TreeModelColumn<std::string> > left_separator;
 		std::vector<Gtk::TreeModelColumn<std::string> > region_name;
 		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > note_name;
 		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _note_background_color; // TODO: use Gdk::Color
@@ -115,7 +113,6 @@ public:
 		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _automation_delay_foreground_color; // TODO: use Gdk::Color
 		std::vector<std::vector<Gtk::TreeModelColumn<Pango::AttrList> > > _automation_delay_attributes;
 		std::vector<std::vector<Gtk::TreeModelColumn<std::string> > > _automation_empty; // empty column used as separator
-		std::vector<Gtk::TreeModelColumn<std::string> > right_separator;
 		std::vector<Gtk::TreeModelColumn<std::string> > track_separator;
 	};
 
@@ -174,7 +171,6 @@ public:
 	////////////////////////
 
 	void redisplay_visible_note ();
-	void redisplay_visible_left_separator (int mti) const;
 	int note_colnum (int mti, int cgi /* column group index */) const;
 	void redisplay_visible_channel ();
 	int note_channel_colnum (int mti, int cgi) const;
@@ -190,7 +186,6 @@ public:
 	int automation_delay_colnum (int mti, int cgi) const;
 	void redisplay_visible_automation_separator ();
 	int automation_separator_colnum (int mti, int cgi) const;
-	void redisplay_visible_right_separator (int mti) const;
 
 	int base () const;
 	bool is_hex () const;
@@ -227,10 +222,7 @@ public:
 	void redisplay_grid ();
 	void redisplay_grid_direct_call ();
 	void redisplay_grid_connect_call ();
-	void redisplay_left_right_separator_columns ();
-	void redisplay_left_right_separator_columns (int mti, bool force = true);
-	void redisplay_left_right_separator_columns (TrackPtr track);
-	void set_right_separator_width (int mti, int width);
+	void set_right_padding_width (int mti, int width);
 	void redisplay_track_separator (int mti);
 	void redisplay_track_separator_columns ();
 	void redisplay_undefined_notes (Gtk::TreeModel::Row& row, int mti); // Display undefined notes at row and mti
@@ -310,9 +302,13 @@ public:
 	// To align grid header
 	int get_time_width () const;
 	int get_track_width (int mti) const;
-	int get_right_separator_width (int mti) const;
-	int get_track_width_without_right (int mti) const;
+	int get_right_padding_width (int mti) const;
+	int get_track_content_width (int mti) const;
 	int get_track_separator_width () const;
+
+	// Return the left and right x coordinates of each track band, including
+	// its neutral padding column but excluding the black inter-track separator.
+	std::vector<std::pair<int, int> > track_x_ranges () const;
 
 	std::string get_name (int mti, const IDParameter& id_param, bool shorten=true) const;
 
@@ -472,7 +468,8 @@ public:
 	void setup_init_row ();
 	void setup_init_col ();
 private:
-	void setup_left_separator_column (int mti);
+	void setup_right_padding_column (int mti);
+	void padding_cell_data (Gtk::CellRenderer*, const Gtk::TreeModel::iterator&, int mti);
 	void setup_region_name_column (int mti);
 	void setup_note_column (int mti, int cgi);
 	void setup_note_channel_column (int mti, int cgi);
@@ -482,7 +479,6 @@ private:
 	void setup_automation_column (int mti, int cgi);
 	void setup_automation_delay_column (int mti, int cgi);
 	void setup_automation_separator_column (int mti, int cgi);
-	void setup_right_separator_column (int mti);
 	void setup_track_separator_column (int mti);
 
 	/////////////////////
@@ -975,7 +971,6 @@ private:
 
 	// Columns
 	std::unique_ptr<Gtk::TreeViewColumn> time_column;
-	std::vector<std::unique_ptr<Gtk::TreeViewColumn> > left_separator_columns;
 	std::vector<std::unique_ptr<Gtk::TreeViewColumn> > region_name_columns;
 	std::vector<std::vector<std::unique_ptr<NoteColumn> > > note_columns;
 	std::vector<std::vector<std::unique_ptr<ChannelColumn> > > channel_columns;
@@ -985,7 +980,7 @@ private:
 	std::vector<std::vector<std::unique_ptr<AutomationColumn> > > automation_columns;
 	std::vector<std::vector<std::unique_ptr<AutomationDelayColumn> > > automation_delay_columns;
 	std::vector<std::vector<std::unique_ptr<Gtk::TreeViewColumn> > > automation_separator_columns;
-	std::vector<std::unique_ptr<Gtk::TreeViewColumn> > right_separator_columns;
+	std::vector<std::unique_ptr<Gtk::TreeViewColumn> > right_padding_columns;
 	std::vector<std::unique_ptr<Gtk::TreeViewColumn> > track_separator_columns;
 
 	// Map column index to automation cgi per track
@@ -1066,13 +1061,6 @@ private:
 	// note_cell_data (), rather than writing blank/default values for every
 	// row and column group.
 	bool _fresh_rows;
-
-	// Left/right separator background color last applied per track, together
-	// with the number of rows it was applied to.  Lets
-	// redisplay_left_right_separator_columns() avoid rewriting every row when
-	// nothing changed.
-	std::vector<std::string> _left_right_separator_color;
-	int _left_right_separator_nrows;
 
 	// Stack keeping track of when to skip follow_playhead to avoid
 	// inconsistencies due to the delays between calling set_current_cursor with

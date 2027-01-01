@@ -335,12 +335,12 @@ TrackerEditor::connect_track (TrackPtr track)
 	                                             boost::bind (&Grid::redisplay_grid_connect_call, &grid),
 	                                             gui_context ());
 
-	// When the track's color changes, immediately refresh the surrounding
-	// left/right separator columns so their background stays in sync.
+	// The plain track-boundary lines and dashed region boundaries are drawn
+	// from the track colour by Grid::on_grid_expose().
 	track->presentation_info ().PropertyChanged.connect (content_connections, invalidator (*this),
-	                                                     [this, track] (const PBD::PropertyChange& what_changed) {
+	                                                     [this] (const PBD::PropertyChange& what_changed) {
 		                                                     if (what_changed.contains (Properties::color)) {
-			                                                     grid.redisplay_left_right_separator_columns (track);
+			                                                     grid.queue_draw ();
 		                                                     }
 	                                                     },
 	                                                     gui_context ());

@@ -182,22 +182,25 @@ GridHeader::align ()
 	track_headers_hbox.set_spacing (track_separator_width);
 	set_time_header_size (time_width);
 
-	// Align each track header and its right separator column to the track's
-	// content width in a single pass, so the header and the grid columns are
-	// always the same width.  Computing the target from the content width
-	// (excluding the right separator) avoids reading a stale right-separator
-	// width, which previously left the headers misaligned after a resize.
+	// Align each track header and its neutral right padding column to the
+	// track's content width in a single pass, so the header and the grid
+	// columns are always the same width.  Computing the target from the
+	// content width (excluding the padding column) avoids reading a stale
+	// padding width, which previously left the headers misaligned after a
+	// resize.
 	for (size_t mti = 0; mti < tracker_editor.grid.pattern.tps.size (); mti++) {
-		int content_width = tracker_editor.grid.get_track_width_without_right (mti);
+		int content_width = tracker_editor.grid.get_track_content_width (mti);
 		int min_width = track_headers[mti]->get_min_width ();
-		int target = std::max (content_width + LEFT_RIGHT_SEPARATOR_WIDTH, min_width);
-		tracker_editor.grid.set_right_separator_width (mti, target - content_width);
-		set_track_header_size (mti, target);
+		int padding_width = std::max (0, min_width - content_width);
+		tracker_editor.grid.set_right_padding_width (mti, padding_width);
+		set_track_header_size (mti, content_width + padding_width);
 	}
 
 	// Column widths may have changed: let the scroller holder recompute how
-	// much of the available width the grid actually needs.
+	// much of the available width the grid actually needs, and repaint the
+	// plain track-boundary lines at their new positions.
 	tracker_editor.grid_scroller_holder.queue_resize ();
+	tracker_editor.grid.queue_draw ();
 }
 
 void
