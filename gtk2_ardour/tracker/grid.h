@@ -201,6 +201,9 @@ public:
 	Gtk::TreeViewColumn* first_defined_col ();
 
 	void setup ();
+
+	// Rebuild the pattern/columns after the visible track/region set changed.
+	void refresh_structure (const TrackRegionsMap& regions_per_track);
 	void read_keyboard_layout ();     // Read keyboard layout from config
 	void read_colors ();              // Read colors from config
 	void redisplay_global_columns (); // time, color, font
@@ -1053,6 +1056,10 @@ private:
 	// the displayed content (e.g. after Grid::setup() when the edited region
 	// selection changes).
 	bool _force_full_redisplay;
+
+	// Row index saved across a schema rebuild, used as a fallback when the
+	// absolute beats of the old cursor fall outside the new pattern range.
+	int _restore_row_idx;
 
 	// True while the model has just been created and its rows have not yet
 	// been fully painted.  Note cells can then be left empty and rendered by

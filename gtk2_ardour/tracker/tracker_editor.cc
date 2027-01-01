@@ -16,6 +16,7 @@
  * Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  */
 
+#include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <map>
@@ -84,13 +85,19 @@ TrackerEditor::TrackerEditor (Session* s, RegionSelection& rs)
 	, session (s)
 	, public_editor (dynamic_cast<RouteTimeAxisView&> (rs.front ()->get_time_axis_view ()).editor ())
 	, region_selection (rs)
+	, show_tracks_and_regions (*this)
 	, grid (*this)
+	, grid_scroller_holder (grid, scroller)
 	, main_toolbar (*this)
 	, grid_header (0)
 	, _first (true)
 	, _bulk_edit (false)
 {
 	set_session (s);
+
+	show_tracks_and_regions.set_session (s);
+	show_tracks_and_regions.changed.connect (
+		sigc::mem_fun (*this, &TrackerEditor::tracks_regions_changed));
 
 	// The toplevel window's client-area GdkWindow is realized without
 	// GDK_BUTTON_PRESS_MASK (only the frame window gets it), so clicks on
@@ -109,6 +116,7 @@ TrackerEditor::~TrackerEditor ()
 	// Stop callbacks that could otherwise reach the grid while it is being
 	// torn down.
 	midi_event_connection.disconnect ();
+	tracks_regions_refresh_connection.disconnect ();
 	content_connections.drop_connections ();
 
 	delete grid_header;
@@ -201,6 +209,16 @@ TrackerEditor::track_headers_changed ()
 TrackRegionsMap
 TrackerEditor::build_regions_per_track () const
 {
+	if (show_tracks_and_regions.initialized ()) {
+		return show_tracks_and_regions.build_regions_per_track ();
+	}
+
+	return build_selected_regions_per_track ();
+}
+
+TrackRegionsMap
+TrackerEditor::build_selected_regions_per_track () const
+{
 	TrackRegionsMap regions_per_track;
 	for (RegionSelection::const_iterator it = region_selection.begin (); it != region_selection.end (); ++it) {
 		RegionPtr region = (*it)->region ();
@@ -210,6 +228,22 @@ TrackerEditor::build_regions_per_track () const
 		}
 	}
 	return regions_per_track;
+}
+
+void
+TrackerEditor::tracks_regions_changed ()
+{
+	if (tracks_regions_refresh_connection.connected ()) {
+		return;
+	}
+
+	// Let the tree toggle signal finish before replacing the grid model, the
+	// columns and the track headers. Doing that synchronously from inside the
+	// cell-renderer callback can leave the views without a scheduled repaint.
+	tracks_regions_refresh_connection = Glib::signal_idle ().connect ([this] {
+		grid.refresh_structure (build_regions_per_track ());
+		return false;
+	});
 }
 
 bool
@@ -260,6 +294,8 @@ void TrackerEditor::setup (RegionSelection& rs)
 {
 	set_region_selection (rs);
 	set_title (window_name (rs));
+
+	show_tracks_and_regions.reset (build_selected_regions_per_track ());
 
 	setup_grid ();
 	setup_scroller ();
@@ -484,6 +520,10 @@ TrackerEditor::setup_scroller ()
 
 	scroller.add (grid);
 	scroller.set_policy (POLICY_AUTOMATIC, POLICY_AUTOMATIC);
+	// Let the scroller shrink with the tracker window. Its grid content is
+	// accessed through the horizontal scrollbar instead of forcing the whole
+	// left column wider than its allocation.
+	scroller.set_size_request (0, -1);
 	scroller.show ();
 
 	// Keep the frozen time column vertically in sync with the grid.
@@ -529,24 +569,98 @@ TrackerEditor::setup_vbox ()
 	time_separator->show ();
 	body_hbox.pack_start (*time_separator, false, false);
 
-	body_hbox.pack_start (scroller, true, true);
+	body_hbox.pack_start (grid_scroller_holder, true, true);
+
+	// The visibility tree sits to the right of the main toolbar and grid, so
+	// its top uses the space left at the end of the two toolbar rows.
+	main_vbox.show ();
+	main_vbox.pack_start (main_toolbar, false, false);
+	main_vbox.pack_start (*grid_header, false, true);
+	main_vbox.pack_start (body_hbox, true, true);
+
+	Gtk::Requisition toolbar_req = main_toolbar.size_request ();
+	const float ui_scale = std::max (1.f, UIConfiguration::instance ().get_ui_scale ());
+	const int panel_min_width = std::max (120, (int) rint (120 * ui_scale));
+	const int divider_width = std::max (1, (int) rint (ui_scale));
+	// Start with the smallest useful panel, so the panel's left edge sits just
+	// after the toolbar at the initial window width. Widening the window then
+	// gives the extra space to the grid and panel according to this fraction.
+	const float initial_fract = std::min (
+		0.8f,
+		(float) toolbar_req.width / (float) (toolbar_req.width + panel_min_width));
+
+	content_pane.add (main_vbox);
+	content_pane.add (show_tracks_and_regions);
+	content_pane.set_divider_width (divider_width);
+	content_pane.set_check_divider_position (true);
+	content_pane.set_child_minsize (main_vbox, toolbar_req.width);
+	content_pane.set_child_minsize (show_tracks_and_regions, panel_min_width);
+	content_pane.set_divider (0, initial_fract);
+	content_pane.show ();
 
 	vbox.show ();
 	vbox.set_spacing (6);
 	vbox.set_border_width (6);
-	vbox.pack_start (main_toolbar, false, false);
-	vbox.pack_start (*grid_header, false, false);
-	vbox.pack_start (body_hbox, true, true);
+	vbox.pack_start (content_pane, true, true);
 	add (vbox);
 
-	// Keep the whole main toolbar (through the position spinner) visible: the
-	// window cannot shrink below the toolbar's natural width, while the grid's
-	// horizontal scroller shows a scrollbar for the overflowing track columns.
+	// Keep the whole main toolbar visible, and leave room for the visibility
+	// pane: shrinking below this would make the left column draw under the
+	// right pane. The grid itself remains shrinkable thanks to its horizontal
+	// scrollbar.
 	Gdk::Geometry geom;
-	Gtk::Requisition toolbar_req = main_toolbar.size_request ();
-	geom.min_width = toolbar_req.width + 2 * vbox.get_border_width ();
+	geom.min_width = toolbar_req.width + panel_min_width + divider_width +
+		2 * vbox.get_border_width ();
 	geom.min_height = -1;
 	set_geometry_hints (*this, geom, Gdk::HINT_MIN_SIZE);
+
+	// The toolbar's size request can be larger than the actual right edge of
+	// its visible contents (notably before the first realization). Once the
+	// first layout has happened, align the pane with the real toolbar content
+	// so the panel does not keep an artificial gap.
+	Glib::signal_idle ().connect_once ([this, panel_min_width, divider_width] {
+		int content_width = 0;
+
+		// Widget allocations in this gtkmm build are in the same window
+		// coordinate system, so use the right edge of the rightmost visible
+		// toolbar child relative to main_vbox. This avoids both double-counting
+		// the row offset and trusting a toolbar width that includes trailing
+		// empty space.
+		const int base_x = main_vbox.get_allocation ().get_x ();
+		const auto rows = main_toolbar.get_children ();
+		for (auto row : rows) {
+			if (!row->get_visible ()) {
+				continue;
+			}
+
+			Gtk::Container* row_container = dynamic_cast<Gtk::Container*> (row);
+			if (!row_container) {
+				continue;
+			}
+
+			const auto children = row_container->get_children ();
+			for (auto child : children) {
+				if (!child->get_visible ()) {
+					continue;
+				}
+				const Gtk::Allocation child_alloc = child->get_allocation ();
+				content_width = std::max (
+					content_width,
+					child_alloc.get_x () + child_alloc.get_width () - base_x);
+			}
+		}
+
+		if (content_width > 0) {
+			content_pane.set_child_minsize (main_vbox, content_width);
+			content_pane.queue_resize ();
+
+			Gdk::Geometry updated_geom;
+			updated_geom.min_width = content_width + panel_min_width + divider_width +
+				2 * vbox.get_border_width ();
+			updated_geom.min_height = -1;
+			set_geometry_hints (*this, updated_geom, Gdk::HINT_MIN_SIZE);
+		}
+	});
 }
 
 string

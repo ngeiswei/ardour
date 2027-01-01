@@ -14,6 +14,8 @@ tracker_sources = [
         'audio_track_toolbar.cc',
         'midi_track_toolbar.cc',
         'track_header.cc',
+        'show_tracks_and_regions.cc',
+        'grid_scroller_holder.cc',
         'time_header.cc',
         'grid_header.cc',
         'tracker_editor.cc',

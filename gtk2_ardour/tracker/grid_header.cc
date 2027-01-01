@@ -43,6 +43,11 @@ GridHeader::GridHeader (TrackerEditor& te)
 	track_headers_hbox.show ();
 	track_header_viewport.add (track_headers_hbox);
 	track_header_viewport.set_shadow_type (Gtk::SHADOW_NONE);
+	// Do not let the track-header strip force the whole tracker window to its
+	// full content width. The viewport clips the headers and stays synced to
+	// the grid's horizontal scrollbar, so the grid/header can shrink and the
+	// columns scroll instead.
+	track_header_viewport.set_size_request (0, -1);
 	track_header_viewport.show ();
 	pack_start (track_header_viewport, Gtk::PACK_EXPAND_WIDGET);
 
@@ -113,6 +118,10 @@ GridHeader::setup_track_headers ()
 	}
 
 	set_selected_track (tracker_editor.grid.current_tp);
+
+	if (rebuild) {
+		queue_redraw ();
+	}
 }
 
 void
@@ -120,6 +129,27 @@ GridHeader::set_selected_track (TrackPattern* tp)
 {
 	for (auto& track_header : track_headers) {
 		track_header->set_selected (track_header->track_pattern == tp);
+	}
+}
+
+void
+GridHeader::queue_redraw ()
+{
+	queue_resize ();
+	queue_draw ();
+
+	time_header.queue_resize ();
+	time_header.queue_draw ();
+
+	track_header_viewport.queue_resize ();
+	track_header_viewport.queue_draw ();
+
+	track_headers_hbox.queue_resize ();
+	track_headers_hbox.queue_draw ();
+
+	for (auto& track_header : track_headers) {
+		track_header->queue_resize ();
+		track_header->queue_draw ();
 	}
 }
 
@@ -164,6 +194,10 @@ GridHeader::align ()
 		tracker_editor.grid.set_right_separator_width (mti, target - content_width);
 		set_track_header_size (mti, target);
 	}
+
+	// Column widths may have changed: let the scroller holder recompute how
+	// much of the available width the grid actually needs.
+	tracker_editor.grid_scroller_holder.queue_resize ();
 }
 
 void

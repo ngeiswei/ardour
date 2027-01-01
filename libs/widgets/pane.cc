@@ -73,6 +73,18 @@ Pane::set_child_minsize (Gtk::Widget const& w, int32_t minsize)
 }
 
 void
+Pane::set_divider_width (int32_t width)
+{
+	if (divider_width == width) {
+		return;
+	}
+
+	divider_width = width;
+	queue_resize ();
+	reallocate (get_allocation ());
+}
+
+void
 Pane::set_drag_cursor (Gdk::Cursor c)
 {
 	drag_cursor = c;
@@ -340,9 +352,6 @@ Pane::reallocate (Gtk::Allocation const & alloc)
 			if ((mode == AbsoluteBefore && next != children.end()) || (mode == AbsoluteAfter && next == children.end())) {
 				current_div->absolute_child_size = remaining * fract;
 			}
-
-			remaining = max (0, (remaining - child_alloc.get_width()));
-			xpos += child_alloc.get_width();
 		} else {
 			child_alloc.set_width (alloc.get_width());
 			child_alloc.set_height ((gint) floor (remaining * fract));
@@ -351,9 +360,6 @@ Pane::reallocate (Gtk::Allocation const & alloc)
 			if ((mode == AbsoluteBefore && next != children.end()) || (mode == AbsoluteAfter && next == children.end())) {
 				current_div->absolute_child_size = remaining * fract;
 			}
-
-			remaining = max (0, (remaining - child_alloc.get_height()));
-			ypos += child_alloc.get_height ();
 		}
 
 		if ((*child)->minsize) {
@@ -369,6 +375,19 @@ Pane::reallocate (Gtk::Allocation const & alloc)
 			} else {
 				child_alloc.set_height (max (child_alloc.get_height(), cr.height));
 			}
+		}
+
+		/* Advance past the final child width, after any minimum-size
+		 * adjustment. Otherwise the divider and following children are
+		 * positioned as if the child were still the smaller fractional
+		 * size, which makes them overlap the child.
+		 */
+		if (horizontal) {
+			remaining = max (0, (remaining - child_alloc.get_width()));
+			xpos += child_alloc.get_width();
+		} else {
+			remaining = max (0, (remaining - child_alloc.get_height()));
+			ypos += child_alloc.get_height ();
 		}
 
 		if ((*child)->w->get_visible ()) {

@@ -28,6 +28,8 @@
 
 #include "gtkmm2ext/bindings.h"
 
+#include "widgets/pane.h"
+
 #include "evoral/types.h"
 
 #include "ardour/automation_list.h"
@@ -43,8 +45,10 @@
 #include "audio_track_toolbar.h"
 #include "grid.h"
 #include "grid_header.h"
+#include "grid_scroller_holder.h"
 #include "main_toolbar.h"
 #include "midi_track_toolbar.h"
+#include "show_tracks_and_regions.h"
 
 namespace Evoral {
 	template<typename Time> class Note;
@@ -121,6 +125,9 @@ public:
 
 	sigc::connection midi_event_connection;
 
+	// Coalesced deferred refresh after the visibility tree changes.
+	sigc::connection tracks_regions_refresh_connection;
+
 	ARDOUR::Session* session;
 
 	// Reference to the unique editor
@@ -129,10 +136,14 @@ public:
 	// List of selected region considered at the creation of this class
 	RegionSelection region_selection;
 
+	ShowTracksAndRegions         show_tracks_and_regions;
 	Gtk::ScrolledWindow          scroller;
 	Grid                         grid;
+	GridScrollerHolder           grid_scroller_holder;
 	MainToolbar                  main_toolbar;
 	GridHeader*                  grid_header;
+	ArdourWidgets::HPane         content_pane;
+	Gtk::VBox                    main_vbox;
 	Gtk::HBox                    body_hbox;
 	Gtk::VBox                    vbox;
 
@@ -148,6 +159,8 @@ protected:
 
 private:
 	void set_region_selection (const RegionSelection&);
+	TrackRegionsMap build_selected_regions_per_track () const;
+	void tracks_regions_changed ();
 	void setup_toolbars ();
 	void setup_main_toolbar ();
 	void setup_grid ();

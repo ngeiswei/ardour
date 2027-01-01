@@ -120,6 +120,7 @@ Grid::Grid (TrackerEditor& te)
 	, time_column (nullptr)
 	, _last_base (-1)
 	, _force_full_redisplay (false)
+	, _restore_row_idx (BasePattern::INVALID_ROW)
 	, _fresh_rows (false)
 	, _left_right_separator_nrows (-1)
 	, _preview_row_idx (BasePattern::INVALID_ROW)
@@ -1122,6 +1123,10 @@ Grid::rebuild_schema (size_t nauto_hint)
 	int saved_mti = current_mti;
 	int saved_cgi = current_cgi;
 
+	if (saved_row_idx != BasePattern::INVALID_ROW) {
+		_restore_row_idx = saved_row_idx;
+	}
+
 	// Preserve automation parameter assignments and visibility keyed by track,
 	// not by mti: the track order may change when the Editor order changes.
 	const size_t old_ntracks = _schema_tracks.size ();
@@ -1495,6 +1500,14 @@ Grid::rebuild_schema (size_t nauto_hint)
 	if (window) {
 		window->thaw_updates ();
 	}
+
+	// A schema rebuild replaces the model and all columns. Make sure both tree
+	// views are laid out and repainted even if no external scroll/resize event
+	// happens afterwards.
+	queue_resize ();
+	time_view.queue_resize ();
+	queue_draw ();
+	time_view.queue_draw ();
 }
 
 void
@@ -1566,6 +1579,35 @@ Grid::setup ()
 }
 
 void
+Grid::refresh_structure (const TrackRegionsMap& regions_per_track)
+{
+	pattern.setup (regions_per_track);
+	prev_pattern.setup (regions_per_track);
+
+	init_columns ();
+	bool schema_rebuilt = ensure_schema ();
+	init_model ();
+	if (!schema_rebuilt) {
+		setup_time_column ();
+		setup_data_columns ();
+	}
+
+	_force_full_redisplay = true;
+	redisplay_grid_direct_call ();
+
+	// The tree may have rebuilt the model/columns and the track headers while
+	// the window was frozen. Schedule an explicit layout/paint of both views
+	// and the header, otherwise they can remain blank until the next scroll.
+	queue_resize ();
+	time_view.queue_resize ();
+	queue_draw ();
+	time_view.queue_draw ();
+	if (tracker_editor.grid_header) {
+		tracker_editor.grid_header->queue_redraw ();
+	}
+}
+
+void
 Grid::read_keyboard_layout ()
 {
 	PianoKeyBindings::Layout layout = PianoKeyBindings::layout (UIConfiguration::instance().get_vkeybd_layout ());
@@ -1610,6 +1652,10 @@ Grid::redisplay_global_columns ()
 {
 	// If no global changes, then skip
 	if (!_phenomenal_diff.full) {
+		return;
+	}
+
+	if (!pattern.earliest_tp) {
 		return;
 	}
 
@@ -1695,8 +1741,13 @@ Grid::redisplay_grid ()
 	}
 
 	// In case the resolution (lines per beat) has changed
-	tracker_editor.main_toolbar.delay_spinner.get_adjustment ()->set_lower (pattern.tps.front ()->delay_ticks_min ());
-	tracker_editor.main_toolbar.delay_spinner.get_adjustment ()->set_upper (pattern.tps.front ()->delay_ticks_max ());
+	if (pattern.tps.empty ()) {
+		tracker_editor.main_toolbar.delay_spinner.get_adjustment ()->set_lower (0);
+		tracker_editor.main_toolbar.delay_spinner.get_adjustment ()->set_upper (0);
+	} else {
+		tracker_editor.main_toolbar.delay_spinner.get_adjustment ()->set_lower (pattern.tps.front ()->delay_ticks_min ());
+		tracker_editor.main_toolbar.delay_spinner.get_adjustment ()->set_upper (pattern.tps.front ()->delay_ticks_max ());
+	}
 
 	// Update pattern settings and content
 	pattern.update ();
@@ -1949,7 +2000,10 @@ Grid::redisplay_undefined_automations (TreeModel::Row& row, int mti, const Param
 void
 Grid::redisplay_track_separator (int mti)
 {
-	track_separator_columns[mti]->set_visible (pattern.tps[mti]->enabled);
+	// The separator follows a track, so the last track does not need one.
+	const bool visible = pattern.tps[mti]->enabled &&
+		mti + 1 < (int) pattern.tps.size ();
+	track_separator_columns[mti]->set_visible (visible);
 }
 
 void
@@ -2477,9 +2531,31 @@ Grid::redisplay_row_background_color (Gtk::TreeModel::Row& row, int row_idx, con
 void
 Grid::redisplay_row_mti_background_color (Gtk::TreeModel::Row& row, int row_idx, int mti, const std::string& color)
 {
-	if (is_region_defined (row_idx, mti)) {
-		// Set current row background color for notes
-		redisplay_row_mti_notes_background_color (row, row_idx, mti, color);
+	const bool region_defined = is_region_defined (row_idx, mti);
+
+	if (pattern.tps[mti]->is_midi_track_pattern ()) {
+		// If this row is outside the region (including a region that has just
+		// been hidden), keep the note cells at the undefined/base colour rather
+		// than leaving a stale current-row highlight on them.
+		const std::string& note_background =
+			region_defined ? color : gtk_bases_color_str;
+		redisplay_row_mti_notes_background_color (row, row_idx, mti, note_background);
+
+		if (!region_defined) {
+			// Region-automation cells are not covered by the track automation
+			// parameter set below. Clear them explicitly when the region is not
+			// present on this row, otherwise an old current-row highlight can
+			// remain painted there.
+			const MidiTrackPattern* mtp = pattern.tps[mti]->midi_track_pattern ();
+			for (const Evoral::Parameter& param : mtp->enabled_region_params) {
+				const int cgi = to_cgi (mti, PBD::ID (0), param);
+				if (cgi < 0 || (size_t) cgi >= automation_colnums[mti].size ()) {
+					continue;
+				}
+				set_cell (row, columns->_automation_background_color[mti][cgi], gtk_bases_color_str);
+				set_cell (row, columns->_automation_delay_background_color[mti][cgi], gtk_bases_color_str);
+			}
+		}
 	}
 
 	// Set current row background colors for MIDI and track automations
@@ -2517,9 +2593,27 @@ void
 Grid::redisplay_current_row ()
 {
 	int current_row_idx_from_beats = pattern.row_at_beats (current_beats);
-	if (is_current_cursor_defined ()) {
+
+	// A schema rebuild can change the global pattern range. If the old cursor
+	// beats are now outside that range, keep the same row index (clamped to the
+	// new row count) rather than dropping the cursor to row 0.
+	if (current_row_idx_from_beats == BasePattern::INVALID_ROW &&
+	    _restore_row_idx != BasePattern::INVALID_ROW &&
+	    pattern.global_nrows > 0) {
+		current_row_idx_from_beats = std::min (_restore_row_idx, pattern.global_nrows - 1);
+	}
+	_restore_row_idx = BasePattern::INVALID_ROW;
+
+	if (current_row_idx_from_beats == BasePattern::INVALID_ROW) {
+		return;
+	}
+
+	if (is_current_col_defined () &&
+	    is_cell_defined (to_path (current_row_idx_from_beats), current_col)) {
 		set_current_cursor (current_row_idx_from_beats, current_col, false, false);
 	} else {
+		// The row may still exist even when the saved cursor cell belongs to a
+		// region that is no longer visible. Keep the row in that case.
 		set_current_row (current_row_idx_from_beats);
 	}
 }
@@ -5617,6 +5711,10 @@ Grid::time_view_tooltip (int x, int y, bool keyboard_tooltip, const Glib::RefPtr
 std::string
 Grid::time_tooltip_msg (int row_idx) const
 {
+	if (!pattern.earliest_tp) {
+		return std::string ();
+	}
+
 	Temporal::BBT_Time row_bbt = pattern.earliest_tp->bbt_at_row (row_idx);
 	std::string dec_row = TrackerUtils::num_to_string (row_idx, 10);
 	std::string hex_row = TrackerUtils::num_to_string (row_idx, 16);
@@ -6233,6 +6331,10 @@ Grid::setup_track_separator_column (int mti)
 	// Set width
 	track_separator_columns[mti]->set_min_width (TRACK_SEPARATOR_WIDTH);
 	track_separator_columns[mti]->set_max_width (TRACK_SEPARATOR_WIDTH);
+
+	// Only visible between tracks; redisplay_track_separator() turns it on for
+	// all but the last track.
+	track_separator_columns[mti]->set_visible (false);
 
 	append_column (*track_separator_columns[mti]);
 }
