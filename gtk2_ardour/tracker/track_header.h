@@ -36,6 +36,8 @@ public:
 
 	int get_min_width () const;
 
+	TrackPtr track;
+	TrackPattern* track_pattern;
 	TrackToolbar* track_toolbar;
 };
 

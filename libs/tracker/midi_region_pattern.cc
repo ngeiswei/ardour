@@ -69,6 +69,13 @@ MidiRegionPattern::phenomenal_diff (const MidiRegionPattern& prev) const
 		return diff;
 	}
 
+	// A change of enabled state changes whether this region is rendered at
+	// all, so it requires a full repaint of the region.
+	diff.full = prev.enabled != enabled;
+	if (diff.full) {
+		return diff;
+	}
+
 	// Partial diff: empty () now means "nothing to do".
 	diff.full = false;
 

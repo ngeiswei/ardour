@@ -257,15 +257,28 @@ TrackerUtils::parse_pitch (std::string text, int default_octave)
 Temporal::timepos_t
 TrackerUtils::get_position (const TrackRegionsMap& regions_per_track)
 {
-	if (regions_per_track.empty())
-		return Temporal::timepos_t ();
+	bool found = false;
+	Temporal::timepos_t position;
 
-	TrackRegionsMap::const_iterator it = regions_per_track.begin();
-	Temporal::timepos_t position = get_position (it->second);
-	for (; it != regions_per_track.end(); ++it) {
-		position = std::min (position, get_position (it->second));
+	for (TrackRegionsMap::const_iterator it = regions_per_track.begin ();
+	     it != regions_per_track.end (); ++it) {
+		// A visible track may have no region (for instance an audio track whose
+		// regions are not represented, or a MIDI track whose regions are all
+		// hidden). Such a track must not drag the global start back to zero.
+		if (it->second.empty ()) {
+			continue;
+		}
+
+		const Temporal::timepos_t track_position = get_position (it->second);
+		if (!found) {
+			position = track_position;
+			found = true;
+		} else {
+			position = std::min (position, track_position);
+		}
 	}
-	return position;
+
+	return found ? position : Temporal::timepos_t ();
 }
 
 Temporal::timecnt_t
@@ -277,29 +290,49 @@ TrackerUtils::get_length (const TrackRegionsMap& regions_per_track)
 Temporal::timepos_t
 TrackerUtils::get_end (const TrackRegionsMap& regions_per_track)
 {
-	if (regions_per_track.empty())
-		return Temporal::timepos_t ();
+	bool found = false;
+	Temporal::timepos_t end;
 
-	TrackRegionsMap::const_iterator it = regions_per_track.begin();
-	Temporal::timepos_t end = get_end (it->second);
-	for (; it != regions_per_track.end(); ++it) {
-		end = std::max (end, get_end (it->second));
+	for (TrackRegionsMap::const_iterator it = regions_per_track.begin ();
+	     it != regions_per_track.end (); ++it) {
+		if (it->second.empty ()) {
+			continue;
+		}
+
+		const Temporal::timepos_t track_end = get_end (it->second);
+		if (!found) {
+			end = track_end;
+			found = true;
+		} else {
+			end = std::max (end, track_end);
+		}
 	}
-	return end;
+
+	return found ? end : Temporal::timepos_t ();
 }
 
 Temporal::timepos_t
 TrackerUtils::get_nt_last (const TrackRegionsMap& regions_per_track)
 {
-	if (regions_per_track.empty())
-		return Temporal::timepos_t ();
+	bool found = false;
+	Temporal::timepos_t nt_last;
 
-	TrackRegionsMap::const_iterator it = regions_per_track.begin();
-	Temporal::timepos_t nt_last = get_nt_last (it->second);
-	for (; it != regions_per_track.end(); ++it) {
-		nt_last = std::max (nt_last, get_nt_last (it->second));
+	for (TrackRegionsMap::const_iterator it = regions_per_track.begin ();
+	     it != regions_per_track.end (); ++it) {
+		if (it->second.empty ()) {
+			continue;
+		}
+
+		const Temporal::timepos_t track_nt_last = get_nt_last (it->second);
+		if (!found) {
+			nt_last = track_nt_last;
+			found = true;
+		} else {
+			nt_last = std::max (nt_last, track_nt_last);
+		}
 	}
-	return nt_last;
+
+	return found ? nt_last : Temporal::timepos_t ();
 }
 
 bool

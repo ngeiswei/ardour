@@ -27,6 +27,8 @@
 using namespace Tracker;
 
 TrackHeader::TrackHeader (TrackerEditor& te, TrackPattern* tp, int mti)
+	: track (tp->track)
+	, track_pattern (tp)
 {
 	// Instantiate TrackToolbar
 	if (tp->is_midi_track_pattern ()) {

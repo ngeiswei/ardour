@@ -51,6 +51,15 @@ Pattern::operator= (const Pattern& other)
 {
 	if (!other.enabled) {
 		enabled = false;
+		// Keep the snapshot structurally consistent even when there is
+		// nothing to display. Otherwise a later comparison could see stale
+		// track patterns from before everything was hidden.
+		tps.clear ();
+		row_offset.clear ();
+		tracks_nrows.clear ();
+		global_nrows = 0;
+		earliest_mti = 0;
+		earliest_tp = nullptr;
 		return *this;
 	}
 
@@ -71,7 +80,15 @@ Pattern::operator= (const Pattern& other)
 		}
 	}
 	earliest_mti = other.earliest_mti;
-	earliest_tp = other.tps[earliest_mti].get ();
+	if (other.tps.empty ()) {
+		earliest_mti = 0;
+		earliest_tp = nullptr;
+	} else {
+		if (earliest_mti >= other.tps.size ()) {
+			earliest_mti = 0;
+		}
+		earliest_tp = other.tps[earliest_mti].get ();
+	}
 	row_offset = other.row_offset;
 	tracks_nrows = other.tracks_nrows;
 	global_nrows = other.global_nrows;
@@ -92,6 +109,17 @@ Pattern::phenomenal_diff (const Pattern& prev) const
 		|| prev.tps.size () != tps.size ()
 		|| prev.position_beats != position_beats
 		|| prev.global_end_beats != global_end_beats;
+
+	// A reorder or replacement of tracks invalidates the per-mti comparison
+	// below even when the number of tracks is unchanged.
+	if (!diff.full) {
+		for (size_t mti = 0; mti < tps.size (); mti++) {
+			if (tps[mti]->track != prev.tps[mti]->track) {
+				diff.full = true;
+				break;
+			}
+		}
+	}
 
 	if (diff.full) {
 		return diff;
@@ -131,22 +159,68 @@ Pattern::setup_regions_per_track (const TrackRegionsMap& rpt)
 void
 Pattern::setup_track_patterns ()
 {
-	// Disable and deselect all existing tracks
+	// Disable and deselect all existing tracks before moving them out of tps.
 	set_enabled (false);
 	set_selected (false);
 
-	// Add new track or re-enable selected ones
-	for (TrackRegionsMap::const_iterator it = regions_per_track.begin (); it != regions_per_track.end (); ++it) {
+	// Detach the existing patterns so that they can be reordered, reused or
+	// cached.
+	std::map<TrackPtr, std::unique_ptr<TrackPattern>, std::owner_less<TrackPtr> > old_tps;
+	for (auto& tp : tps) {
+		TrackPtr track = tp->track;
+		old_tps[track] = std::move (tp);
+	}
+	tps.clear ();
+
+	// Add new tracks or re-enable selected ones, preserving the map order.
+	for (TrackRegionsMap::const_iterator it = regions_per_track.begin ();
+	     it != regions_per_track.end (); ++it) {
 		TrackPtr track = it->first;
-		TrackPattern* tp = find_track_pattern (track);
+		std::unique_ptr<TrackPattern> tp;
+
+		auto old_it = old_tps.find (track);
+		if (old_it != old_tps.end ()) {
+			tp = std::move (old_it->second);
+			old_tps.erase (old_it);
+		} else {
+			auto cache_it = _inactive_tps.find (track);
+			if (cache_it != _inactive_tps.end ()) {
+				tp = std::move (cache_it->second);
+				_inactive_tps.erase (cache_it);
+			}
+		}
+
 		if (tp) {
+			tp->set_enabled (false);
+			tp->set_selected (false);
 			tp->setup (it->second);
+			tps.push_back (std::move (tp));
 		} else {
 			add_track_pattern (track, it->second);
 		}
 	}
 
-	enabled = !regions_per_track.empty();
+	// Keep patterns of tracks that are merely hidden, but not those of tracks
+	// that are being removed from the session. The snapshot pattern (connect
+	// == false) has no use for an inactive cache.
+	if (_connect) {
+		for (auto& old_tp : old_tps) {
+			if (_forgotten_track_ids.find (old_tp.first->id ()) !=
+			    _forgotten_track_ids.end ()) {
+				continue;
+			}
+			old_tp.second->set_enabled (false);
+			old_tp.second->set_selected (false);
+			_inactive_tps[old_tp.first] = std::move (old_tp.second);
+		}
+	}
+
+	enabled = !regions_per_track.empty ();
+
+	// earliest_tp is recalculated by update (), but must not keep pointing at
+	// a pattern that has just been moved to the cache or destroyed.
+	earliest_mti = 0;
+	earliest_tp = nullptr;
 }
 
 void
@@ -226,12 +300,15 @@ Pattern::update_content ()
 void
 Pattern::update_earliest_mtp ()
 {
+	earliest_mti = 0;
+	earliest_tp = nullptr;
+
 	Temporal::Beats min_position_beats = std::numeric_limits<Temporal::Beats>::max ();
 	for (size_t mti = 0; mti < tps.size (); mti++) {
 		TrackPattern* tp = tps[mti].get ();
 
 		// Get min position beat
-		if (tp->position_row_beats < min_position_beats) {
+		if (!earliest_tp || tp->position_row_beats < min_position_beats) {
 			min_position_beats = tp->position_row_beats;
 			earliest_mti = mti;
 			earliest_tp = tp;
@@ -242,7 +319,14 @@ Pattern::update_earliest_mtp ()
 void
 Pattern::update_global_nrows ()
 {
+	row_offset.resize (tps.size ());
+	tracks_nrows.resize (tps.size ());
 	global_nrows = 0;
+
+	if (!earliest_tp) {
+		return;
+	}
+
 	for (size_t mti = 0; mti < tps.size (); mti++) {
 		TrackPattern* tp = tps[mti].get ();
 		row_offset[mti] = tp->row_distance (earliest_tp->position_row_beats, tp->position_row_beats);
@@ -599,6 +683,20 @@ Pattern::find_track_pattern (TrackPtr track)
 		}
 	}
 	return nullptr;
+}
+
+void
+Pattern::forget_track (TrackPtr track)
+{
+	if (!track) {
+		return;
+	}
+
+	_inactive_tps.erase (track);
+
+	// Make sure a subsequent setup pass does not put the pattern back into
+	// the inactive cache after its track has been removed from the session.
+	_forgotten_track_ids.insert (track->id ());
 }
 
 void

@@ -79,17 +79,37 @@ GridHeader::sync_hadjustment ()
 void
 GridHeader::setup_track_headers ()
 {
-	for (size_t mti = 0; mti < tracker_editor.grid.pattern.tps.size (); mti++) {
-		if (mti < track_headers.size ()) {
-			if (tracker_editor.grid.pattern.tps[mti]->enabled) {
-				track_headers[mti]->show ();
-			} else {
-				track_headers[mti]->hide ();
-			}
-		} else {
+	// Rebuild the headers whenever the track set or order changed.  The
+	// pattern may now shrink or reorder its track patterns, so simply
+	// appending new headers and hiding old ones is no longer sufficient.
+	bool rebuild = track_headers.size () != tracker_editor.grid.pattern.tps.size ();
+	for (size_t mti = 0; !rebuild && mti < track_headers.size (); mti++) {
+		if (track_headers[mti]->track !=
+		    tracker_editor.grid.pattern.tps[mti]->track) {
+			rebuild = true;
+		}
+	}
+
+	if (rebuild) {
+		for (auto& track_header : track_headers) {
+			track_headers_hbox.remove (*track_header);
+		}
+		track_headers.clear ();
+
+		for (size_t mti = 0; mti < tracker_editor.grid.pattern.tps.size (); mti++) {
 			TrackPattern* tp = tracker_editor.grid.pattern.tps[mti].get ();
 			track_headers.push_back (std::make_unique<TrackHeader> (tracker_editor, tp, mti));
 			track_headers_hbox.pack_start (*track_headers.back (), Gtk::PACK_SHRINK);
+		}
+		return;
+	}
+
+	// No structural change: only update visibility.
+	for (size_t mti = 0; mti < tracker_editor.grid.pattern.tps.size (); mti++) {
+		if (tracker_editor.grid.pattern.tps[mti]->enabled) {
+			track_headers[mti]->show ();
+		} else {
+			track_headers[mti]->hide ();
 		}
 	}
 }

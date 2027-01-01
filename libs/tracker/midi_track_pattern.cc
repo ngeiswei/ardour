@@ -223,10 +223,6 @@ MidiTrackPattern::update ()
 	set_row_range ();
 	update_midi_regions ();
 
-	// Update whether the track is enabled (after midi regions to take into
-	// account whether some are enabled)
-	update_enabled ();
-
 	// Align every region on the common max number of note tracks.  Only
 	// re-update the regions if that actually changed one of them: in the common
 	// case (a single region, or no region needing to grow) the second full pass
@@ -256,18 +252,6 @@ MidiTrackPattern::update_midi_regions ()
 	for (size_t mri = 0; mri < mrps.size (); mri++) {
 		mrps[mri]->update ();
 	}
-}
-
-void
-MidiTrackPattern::update_enabled ()
-{
-	for (size_t mri = 0; mri < mrps.size (); mri++) {
-		if (mrps[mri]->enabled) {
-			enabled = true;
-			return;
-		}
-	}
-	enabled = false;
 }
 
 void

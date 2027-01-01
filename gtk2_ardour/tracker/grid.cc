@@ -1063,6 +1063,19 @@ Grid::ensure_schema ()
 	req_auto = grow_chunk (req_auto);
 
 	bool need_rebuild = false;
+
+	// Rebuild when the track set or order changed, even if the total number
+	// of tracks and the capacities are unchanged.
+	if (req_tracks != _schema_tracks.size ()) {
+		need_rebuild = true;
+	}
+	for (size_t mti = 0; mti < req_tracks && !need_rebuild; mti++) {
+		if (mti >= _schema_tracks.size () ||
+		    _schema_tracks[mti] != pattern.tps[mti]->track) {
+			need_rebuild = true;
+		}
+	}
+
 	if (req_tracks > capacity_tracks) {
 		need_rebuild = true;
 	}
@@ -1109,57 +1122,82 @@ Grid::rebuild_schema (size_t nauto_hint)
 	int saved_mti = current_mti;
 	int saved_cgi = current_cgi;
 
-	// Preserve automation parameter assignments by cgi.  Column indices will
+	// Preserve automation parameter assignments and visibility keyed by track,
+	// not by mti: the track order may change when the Editor order changes.
+	const size_t old_ntracks = _schema_tracks.size ();
+
+	TrackPtr saved_track;
+	if (saved_mti >= 0 && saved_mti < (int)_schema_tracks.size ()) {
+		saved_track = _schema_tracks[saved_mti];
+	}
+
+	typedef std::map<TrackPtr, std::map<int, IDParameter>, std::owner_less<TrackPtr> > TrackCgiParamMap;
+	typedef std::map<TrackPtr, std::set<IDParameter>, std::owner_less<TrackPtr> > TrackParamSetMap;
+	typedef std::map<TrackPtr, std::vector<IDParameter>, std::owner_less<TrackPtr> > TrackParamVectorMap;
+
+	TrackCgiParamMap saved_cgi_to_param;
+	TrackParamSetMap saved_visible_params;
+	TrackParamVectorMap saved_pan_params;
+
+	// Preserve automation parameter assignments by cgi. Column indices will
 	// change after rebuild, but cgi (schema position) stays the same.
-	std::vector<std::map<int, IDParameter>> saved_cgi_to_param (ntracks);
-	for (size_t mti = 0; mti < ntracks && mti < col2params.size () && mti < col2auto_cgi.size (); mti++) {
-		for (IndexParamBimap::left_const_iterator it = col2params[mti].left.begin ();
-		     it != col2params[mti].left.end (); ++it) {
-			if (it->first == 0) {
-				continue;
-			}
-			IndexBimap::left_const_iterator cac_it = col2auto_cgi[mti].left.find (it->first);
-			if (cac_it != col2auto_cgi[mti].left.end ()) {
-				saved_cgi_to_param[mti].insert (std::make_pair (cac_it->second, it->second));
+	for (size_t old_mti = 0; old_mti < old_ntracks; ++old_mti) {
+		TrackPtr track = _schema_tracks[old_mti];
+		if (!track) {
+			continue;
+		}
+
+		if (old_mti < col2params.size () && old_mti < col2auto_cgi.size ()) {
+			for (IndexParamBimap::left_const_iterator it = col2params[old_mti].left.begin ();
+			     it != col2params[old_mti].left.end (); ++it) {
+				if (it->first == 0) {
+					continue;
+				}
+				IndexBimap::left_const_iterator cac_it = col2auto_cgi[old_mti].left.find (it->first);
+				if (cac_it != col2auto_cgi[old_mti].left.end ()) {
+					saved_cgi_to_param[track].insert (std::make_pair (cac_it->second, it->second));
+				}
 			}
 		}
 	}
 
-	// Preserve visibility state per parameter.  After rebuild we will map each
-	// visible parameter to its new column index.
+	// Preserve visibility state per parameter.
 	std::set<int> saved_visible_automation_columns = visible_automation_columns;
-	std::vector<std::set<IDParameter>> saved_visible_params (ntracks);
-	std::vector<std::vector<IDParameter>> saved_pan_params (ntracks);
-	for (size_t mti = 0; mti < ntracks; mti++) {
-		if (mti < gain_columns.size () && gain_columns[mti] != 0 &&
-		    saved_visible_automation_columns.find (gain_columns[mti]) != saved_visible_automation_columns.end ()) {
-			saved_visible_params[mti].insert (IDParameter (PBD::ID (0), Evoral::Parameter (GainAutomation)));
+	for (size_t old_mti = 0; old_mti < old_ntracks; ++old_mti) {
+		TrackPtr track = _schema_tracks[old_mti];
+		if (!track) {
+			continue;
 		}
-		if (mti < trim_columns.size () && trim_columns[mti] != 0 &&
-		    saved_visible_automation_columns.find (trim_columns[mti]) != saved_visible_automation_columns.end ()) {
-			saved_visible_params[mti].insert (IDParameter (PBD::ID (0), Evoral::Parameter (TrimAutomation)));
+
+		if (old_mti < gain_columns.size () && gain_columns[old_mti] != 0 &&
+		    saved_visible_automation_columns.find (gain_columns[old_mti]) != saved_visible_automation_columns.end ()) {
+			saved_visible_params[track].insert (IDParameter (PBD::ID (0), Evoral::Parameter (GainAutomation)));
 		}
-		if (mti < mute_columns.size () && mute_columns[mti] != 0 &&
-		    saved_visible_automation_columns.find (mute_columns[mti]) != saved_visible_automation_columns.end ()) {
-			saved_visible_params[mti].insert (IDParameter (PBD::ID (0), Evoral::Parameter (MuteAutomation)));
+		if (old_mti < trim_columns.size () && trim_columns[old_mti] != 0 &&
+		    saved_visible_automation_columns.find (trim_columns[old_mti]) != saved_visible_automation_columns.end ()) {
+			saved_visible_params[track].insert (IDParameter (PBD::ID (0), Evoral::Parameter (TrimAutomation)));
 		}
-		if (mti < pan_columns.size () && mti < col2params.size ()) {
-			for (std::vector<int>::const_iterator it = pan_columns[mti].begin (); it != pan_columns[mti].end (); ++it) {
-				IndexParamBimap::left_const_iterator cp_it = col2params[mti].left.find (*it);
-				if (cp_it != col2params[mti].left.end ()) {
-					saved_pan_params[mti].push_back (cp_it->second);
+		if (old_mti < mute_columns.size () && mute_columns[old_mti] != 0 &&
+		    saved_visible_automation_columns.find (mute_columns[old_mti]) != saved_visible_automation_columns.end ()) {
+			saved_visible_params[track].insert (IDParameter (PBD::ID (0), Evoral::Parameter (MuteAutomation)));
+		}
+		if (old_mti < pan_columns.size () && old_mti < col2params.size ()) {
+			for (std::vector<int>::const_iterator it = pan_columns[old_mti].begin (); it != pan_columns[old_mti].end (); ++it) {
+				IndexParamBimap::left_const_iterator cp_it = col2params[old_mti].left.find (*it);
+				if (cp_it != col2params[old_mti].left.end ()) {
+					saved_pan_params[track].push_back (cp_it->second);
 					if (saved_visible_automation_columns.find (*it) != saved_visible_automation_columns.end ()) {
-						saved_visible_params[mti].insert (cp_it->second);
+						saved_visible_params[track].insert (cp_it->second);
 					}
 				}
 			}
 		}
-		if (mti < col2params.size ()) {
-			for (IndexParamBimap::left_const_iterator it = col2params[mti].left.begin ();
-			     it != col2params[mti].left.end (); ++it) {
+		if (old_mti < col2params.size ()) {
+			for (IndexParamBimap::left_const_iterator it = col2params[old_mti].left.begin ();
+			     it != col2params[old_mti].left.end (); ++it) {
 				if (it->first != 0 &&
 				    saved_visible_automation_columns.find (it->first) != saved_visible_automation_columns.end ()) {
-					saved_visible_params[mti].insert (it->second);
+					saved_visible_params[track].insert (it->second);
 				}
 			}
 		}
@@ -1200,7 +1238,12 @@ Grid::rebuild_schema (size_t nauto_hint)
 		size_t req_notes = pattern.tps[mti]->is_midi_track_pattern ()
 			? pattern.tps[mti]->midi_track_pattern ()->get_ntracks ()
 			: 0;
-		size_t req_auto = saved_cgi_to_param[mti].size ();
+		size_t req_auto = 0;
+		TrackCgiParamMap::const_iterator saved_it =
+			saved_cgi_to_param.find (pattern.tps[mti]->track);
+		if (saved_it != saved_cgi_to_param.end ()) {
+			req_auto = saved_it->second.size ();
+		}
 		nnotes = std::max (nnotes, req_notes);
 		nauto = std::max (nauto, req_auto);
 	}
@@ -1210,6 +1253,11 @@ Grid::rebuild_schema (size_t nauto_hint)
 	capacity_tracks = ntracks;
 	capacity_note_tracks.assign (ntracks, nnotes);
 	capacity_automation_tracks.assign (ntracks, nauto);
+
+	_schema_tracks.resize (ntracks);
+	for (size_t mti = 0; mti < ntracks; mti++) {
+		_schema_tracks[mti] = pattern.tps[mti]->track;
+	}
 
 	// Re-create widget containers pre-sized to the new capacities so that
 	// setup_data_columns() can assign by index ([mti][cgi] = ...).
@@ -1285,8 +1333,13 @@ Grid::rebuild_schema (size_t nauto_hint)
 	// Restore automation parameter assignments using the preserved
 	// cgi-to-parameter mapping.
 	for (size_t mti = 0; mti < ntracks; mti++) {
-		for (std::map<int, IDParameter>::const_iterator it = saved_cgi_to_param[mti].begin ();
-		     it != saved_cgi_to_param[mti].end (); ++it) {
+		TrackCgiParamMap::const_iterator saved_it =
+			saved_cgi_to_param.find (pattern.tps[mti]->track);
+		if (saved_it == saved_cgi_to_param.end ()) {
+			continue;
+		}
+		for (std::map<int, IDParameter>::const_iterator it = saved_it->second.begin ();
+		     it != saved_it->second.end (); ++it) {
 			int cgi = it->first;
 			const IDParameter& id_param = it->second;
 			if (cgi < 0 || cgi >= (int)automation_colnums[mti].size ()) {
@@ -1322,8 +1375,13 @@ Grid::rebuild_schema (size_t nauto_hint)
 
 	// Restore pan column indices using the preserved pan parameters.
 	for (size_t mti = 0; mti < ntracks; mti++) {
-		for (std::vector<IDParameter>::const_iterator it = saved_pan_params[mti].begin ();
-		     it != saved_pan_params[mti].end (); ++it) {
+		TrackParamVectorMap::const_iterator saved_it =
+			saved_pan_params.find (pattern.tps[mti]->track);
+		if (saved_it == saved_pan_params.end ()) {
+			continue;
+		}
+		for (std::vector<IDParameter>::const_iterator it = saved_it->second.begin ();
+		     it != saved_it->second.end (); ++it) {
 			IndexParamBimap::right_const_iterator cp_it = col2params[mti].right.find (*it);
 			if (cp_it != col2params[mti].right.end ()) {
 				pan_columns[mti].push_back (cp_it->second);
@@ -1333,8 +1391,13 @@ Grid::rebuild_schema (size_t nauto_hint)
 
 	// Restore visibility using the preserved parameter set.
 	for (size_t mti = 0; mti < ntracks; mti++) {
-		for (std::set<IDParameter>::const_iterator it = saved_visible_params[mti].begin ();
-		     it != saved_visible_params[mti].end (); ++it) {
+		TrackParamSetMap::const_iterator saved_it =
+			saved_visible_params.find (pattern.tps[mti]->track);
+		if (saved_it == saved_visible_params.end ()) {
+			continue;
+		}
+		for (std::set<IDParameter>::const_iterator it = saved_it->second.begin ();
+		     it != saved_it->second.end (); ++it) {
 			IndexParamBimap::right_const_iterator cp_it = col2params[mti].right.find (*it);
 			if (cp_it != col2params[mti].right.end ()) {
 				visible_automation_columns.insert (cp_it->second);
@@ -1356,6 +1419,17 @@ Grid::rebuild_schema (size_t nauto_hint)
 		redisplay_visible_right_separator (mti);
 	}
 	redisplay_track_separator_columns ();
+
+	// Map the saved cursor track back to its new mti, if it is still visible.
+	saved_mti = -1;
+	if (saved_track) {
+		for (size_t mti = 0; mti < ntracks; mti++) {
+			if (pattern.tps[mti]->track == saved_track) {
+				saved_mti = (int)mti;
+				break;
+			}
+		}
+	}
 
 	// Restore cursor by logical position.
 	if (saved_row_idx != BasePattern::INVALID_ROW && saved_mti >= 0) {

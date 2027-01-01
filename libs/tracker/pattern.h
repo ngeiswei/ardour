@@ -19,7 +19,9 @@
 #ifndef __ardour_tracker_pattern_h_
 #define __ardour_tracker_pattern_h_
 
+#include <map>
 #include <memory>
+#include <set>
 
 #include "ardour/automation_list.h"
 #include "ardour/midi_model.h"
@@ -187,6 +189,12 @@ public:
 	// Return the track pattern assicuated to track, or 0 if it doesn't exist
 	TrackPattern* find_track_pattern (TrackPtr track);
 
+	// Forget a track that is being removed from the session. Its cached
+	// pattern, if any, is discarded and future setup passes will not cache it
+	// again. The caller is responsible for refreshing the pattern/grid
+	// afterwards.
+	void forget_track (TrackPtr track);
+
 	// Enable/disable pattern and all its track patterns
 	void set_enabled (bool e);
 
@@ -212,6 +220,16 @@ public:
 
 private:
 	bool _connect;
+
+	// Patterns of tracks that are currently hidden, kept so that hiding and
+	// re-showing a track preserves its per-track state. Only populated for the
+	// live pattern (the one constructed with connect == true).
+	std::map<TrackPtr, std::unique_ptr<TrackPattern>, std::owner_less<TrackPtr> > _inactive_tps;
+
+	// Tracks that were explicitly forgotten (for example because they were
+	// removed from the session). Their patterns must not be moved to
+	// _inactive_tps.
+	std::set<PBD::ID> _forgotten_track_ids;
 };
 
 } // ~namespace Tracker

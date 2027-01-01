@@ -348,6 +348,11 @@ public:
 	std::vector<size_t> capacity_note_tracks;
 	std::vector<size_t> capacity_automation_tracks;
 
+	// Track order and identity represented by the current schema.  Used to
+	// rebuild the columns when tracks are added, removed or reordered, even
+	// when the total number of tracks does not change.
+	std::vector<TrackPtr> _schema_tracks;
+
 	// Keep track of all visible automation columns across all midi tracks
 	std::set<int> visible_automation_columns;
 

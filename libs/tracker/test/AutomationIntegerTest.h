@@ -23,6 +23,10 @@ class AutomationIntegerTest : public TestNeedingSession
 	CPPUNIT_TEST (testPatternDescriptor);
 	CPPUNIT_TEST (testProcessorRegistryRefresh);
 	CPPUNIT_TEST (testAutomationRangeAfterRegionMove);
+	CPPUNIT_TEST (testTrackRegionsMapExtentsIgnoreEmpty);
+	CPPUNIT_TEST (testPatternTrackReorderingAndCaching);
+	CPPUNIT_TEST (testPatternEmpty);
+	CPPUNIT_TEST (testMidiRegionEnabledPhenomenalDiff);
 
 	CPPUNIT_TEST_SUITE_END ();
 
@@ -39,6 +43,10 @@ public:
 	void testPatternDescriptor ();
 	void testProcessorRegistryRefresh ();
 	void testAutomationRangeAfterRegionMove ();
+	void testTrackRegionsMapExtentsIgnoreEmpty ();
+	void testPatternTrackReorderingAndCaching ();
+	void testPatternEmpty ();
+	void testMidiRegionEnabledPhenomenalDiff ();
 
 private:
 	Tracker::AutomationControlPtr make_control (const Evoral::Parameter& param, bool integer);

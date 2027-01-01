@@ -12,6 +12,7 @@
 #include "ardour/audio_track.h"
 #include "ardour/automation_control.h"
 #include "ardour/midi_region.h"
+#include "ardour/playlist.h"
 #include "ardour/midi_track.h"
 #include "ardour/region_factory.h"
 #include "ardour/session.h"
@@ -21,6 +22,7 @@
 #include "automation_pattern.h"
 #include "audio_track_pattern.h"
 #include "midi_track_pattern.h"
+#include "midi_region_pattern.h"
 #include "pattern.h"
 #include "processor_automation_pattern.h"
 #include "track_all_automations_pattern.h"
@@ -340,4 +342,185 @@ AutomationIntegerTest::testAutomationRangeAfterRegionMove ()
 	CPPUNIT_ASSERT (track.position == pattern.position);
 	CPPUNIT_ASSERT (track.length == pattern.length);
 	CPPUNIT_ASSERT (track.end == pattern.end);
+}
+
+void
+AutomationIntegerTest::testTrackRegionsMapExtentsIgnoreEmpty ()
+{
+	midi_region ()->set_position (Temporal::timepos_t (Temporal::Beats::beats (32)));
+	midi_region ()->set_length (Temporal::timecnt_t (Temporal::Beats::beats (8)));
+
+	TrackRegionsMap non_empty;
+	non_empty[midi_track ()].push_back (midi_region ());
+
+	TrackRegionsMap with_empty;
+	with_empty[midi_track ()].push_back (midi_region ());
+	with_empty[audio_track ()] = RegionSeq ();
+
+	CPPUNIT_ASSERT (TrackerUtils::get_position (with_empty) ==
+	                TrackerUtils::get_position (non_empty));
+	CPPUNIT_ASSERT (TrackerUtils::get_end (with_empty) ==
+	                TrackerUtils::get_end (non_empty));
+	CPPUNIT_ASSERT (TrackerUtils::get_nt_last (with_empty) ==
+	                TrackerUtils::get_nt_last (non_empty));
+	CPPUNIT_ASSERT (TrackerUtils::get_length (with_empty) ==
+	                TrackerUtils::get_length (non_empty));
+
+	TrackRegionsMap only_empty;
+	only_empty[audio_track ()] = RegionSeq ();
+	CPPUNIT_ASSERT (TrackerUtils::get_position (only_empty) == Temporal::timepos_t ());
+	CPPUNIT_ASSERT (TrackerUtils::get_end (only_empty) == Temporal::timepos_t ());
+	CPPUNIT_ASSERT (TrackerUtils::get_nt_last (only_empty) == Temporal::timepos_t ());
+	CPPUNIT_ASSERT (TrackerUtils::get_length (only_empty) == Temporal::timecnt_t ());
+}
+
+void
+AutomationIntegerTest::testPatternTrackReorderingAndCaching ()
+{
+	AudioTrackList audio_tracks = _session->new_audio_track (
+		1, 2, std::shared_ptr<RouteGroup> (), 1, "audio2",
+		PresentationInfo::max_order, Normal, false);
+	CPPUNIT_ASSERT (!audio_tracks.empty ());
+	AudioTrackPtr audio2 = audio_tracks.front ();
+
+	audio_track ()->set_presentation_order (1);
+	audio2->set_presentation_order (2);
+
+	TrackRegionsMap map_a;
+	map_a[audio_track ()] = RegionSeq ();
+	map_a[audio2] = RegionSeq ();
+
+	Pattern pattern (*_context, map_a, true);
+	pattern.setup (map_a);
+
+	// Snapshot the original order before changing the presentation order.
+	Pattern previous (*_context, map_a, false);
+	previous.setup (map_a);
+	previous.set_rows_per_beat (4, true);
+	previous.update ();
+
+	CPPUNIT_ASSERT_EQUAL ((size_t) 2, pattern.tps.size ());
+	CPPUNIT_ASSERT (pattern.tps[0]->track == audio_track ());
+	CPPUNIT_ASSERT (pattern.tps[1]->track == audio2);
+
+	TrackPattern* audio1_tp = pattern.tps[0].get ();
+	TrackPattern* audio2_tp = pattern.tps[1].get ();
+
+	// Reverse the Edit-window order.
+	audio_track ()->set_presentation_order (2);
+	audio2->set_presentation_order (1);
+
+	TrackRegionsMap map_b;
+	map_b[audio_track ()] = RegionSeq ();
+	map_b[audio2] = RegionSeq ();
+
+	pattern.setup (map_b);
+
+	CPPUNIT_ASSERT_EQUAL ((size_t) 2, pattern.tps.size ());
+	CPPUNIT_ASSERT (pattern.tps[0]->track == audio2);
+	CPPUNIT_ASSERT (pattern.tps[1]->track == audio_track ());
+	CPPUNIT_ASSERT (pattern.tps[0].get () == audio2_tp);
+	CPPUNIT_ASSERT (pattern.tps[1].get () == audio1_tp);
+
+	// A reorder must force a full phenomenal diff even though the set of
+	// tracks and their contents are unchanged.
+	pattern.set_rows_per_beat (4, true);
+	pattern.update ();
+
+	PatternPhenomenalDiff order_diff = pattern.phenomenal_diff (previous);
+	CPPUNIT_ASSERT (order_diff.full);
+
+	// Remove audio2 from the visible set.
+	TrackRegionsMap map_c;
+	map_c[audio_track ()] = RegionSeq ();
+
+	pattern.setup (map_c);
+
+	CPPUNIT_ASSERT_EQUAL ((size_t) 1, pattern.tps.size ());
+	CPPUNIT_ASSERT (pattern.tps[0].get () == audio1_tp);
+
+	// Re-add it; the inactive cache must restore the same pattern object.
+	audio_track ()->set_presentation_order (2);
+	audio2->set_presentation_order (1);
+
+	TrackRegionsMap map_d;
+	map_d[audio_track ()] = RegionSeq ();
+	map_d[audio2] = RegionSeq ();
+
+	pattern.setup (map_d);
+
+	CPPUNIT_ASSERT_EQUAL ((size_t) 2, pattern.tps.size ());
+	CPPUNIT_ASSERT (pattern.tps[0].get () == audio2_tp);
+	CPPUNIT_ASSERT (pattern.tps[1].get () == audio1_tp);
+
+	// A forgotten track must not be kept in the inactive cache. It may still
+	// be shown again later, but as a freshly created pattern.
+	pattern.forget_track (audio2);
+
+	pattern.setup (map_c);
+	CPPUNIT_ASSERT_EQUAL ((size_t) 1, pattern.tps.size ());
+
+	pattern.setup (map_d);
+	CPPUNIT_ASSERT_EQUAL ((size_t) 2, pattern.tps.size ());
+	CPPUNIT_ASSERT (pattern.tps[0]->track == audio2);
+	CPPUNIT_ASSERT (pattern.tps[1]->track == audio_track ());
+}
+
+void
+AutomationIntegerTest::testPatternEmpty ()
+{
+	TrackRegionsMap empty;
+
+	Pattern pattern (*_context, empty, false);
+	pattern.setup (empty);
+
+	CPPUNIT_ASSERT (pattern.tps.empty ());
+
+	pattern.set_rows_per_beat (4, true);
+	pattern.update ();
+
+	CPPUNIT_ASSERT (pattern.tps.empty ());
+	CPPUNIT_ASSERT_EQUAL (0, pattern.global_nrows);
+	CPPUNIT_ASSERT (pattern.earliest_tp == nullptr);
+
+	// Snapshot assignment must also survive an enabled-but-empty pattern.
+	Pattern source (*_context, empty, false);
+	source.setup (empty);
+	source.set_enabled (true);
+
+	Pattern target (*_context, empty, false);
+	target = source;
+
+	CPPUNIT_ASSERT (target.tps.empty ());
+	CPPUNIT_ASSERT (target.earliest_tp == nullptr);
+	CPPUNIT_ASSERT_EQUAL ((size_t) 0, target.earliest_mti);
+}
+
+void
+AutomationIntegerTest::testMidiRegionEnabledPhenomenalDiff ()
+{
+	midi_track ()->playlist ()->add_region (midi_region (), Temporal::timepos_t ());
+
+	MidiRegionPattern enabled (*_context, midi_track (), midi_region (), false);
+	MidiRegionPattern disabled (*_context, midi_track (), midi_region (), false);
+
+	enabled.set_rows_per_beat (4, true);
+	disabled.set_rows_per_beat (4, true);
+
+	enabled.set_selected (true);
+	disabled.set_selected (false);
+
+	enabled.update ();
+	disabled.update ();
+
+	CPPUNIT_ASSERT (enabled.enabled);
+	CPPUNIT_ASSERT (!disabled.enabled);
+
+	MidiRegionPatternPhenomenalDiff enable_diff = enabled.phenomenal_diff (disabled);
+	CPPUNIT_ASSERT (enable_diff.full);
+	CPPUNIT_ASSERT (!enable_diff.empty ());
+
+	MidiRegionPatternPhenomenalDiff disable_diff = disabled.phenomenal_diff (enabled);
+	CPPUNIT_ASSERT (disable_diff.full);
+	CPPUNIT_ASSERT (!disable_diff.empty ());
 }
