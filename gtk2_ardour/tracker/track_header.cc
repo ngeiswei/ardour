@@ -18,9 +18,16 @@
 
 #include <iostream>
 
+#include "gtkmm2ext/gui_thread.h"
+#include "gtkmm2ext/utils.h"
+
+#include "widgets/tooltips.h"
+
+#include "ardour/presentation_info.h"
+#include "ardour/session_object.h"
+
 #include "audio_track_toolbar.h"
 #include "midi_track_toolbar.h"
-#include "time_axis_view.h"
 #include "track_header.h"
 #include "tracker_editor.h"
 
@@ -29,6 +36,8 @@ using namespace Tracker;
 TrackHeader::TrackHeader (TrackerEditor& te, TrackPattern* tp, int mti)
 	: track (tp->track)
 	, track_pattern (tp)
+	, track_toolbar (nullptr)
+	, _selected (false)
 {
 	// Instantiate TrackToolbar
 	if (tp->is_midi_track_pattern ()) {
@@ -39,30 +48,105 @@ TrackHeader::TrackHeader (TrackerEditor& te, TrackPattern* tp, int mti)
 		std::cerr << "[ERROR] TrackHeader::TrackHeader track type not implemented" << std::endl;
 	}
 
-	// Set frame title
-	set_label (tp->track->name ());
-	set_label_align (0.5);
+	// The name sits in a coloured rectangle above the toolbar, matching the
+	// Cue strip name: the button body uses the track colour, draws a convex
+	// gradient, and selects a contrasting text colour automatically.
+	name_button.set_name ("mixer strip button");
+	name_button.set_text_ellipsize (Pango::ELLIPSIZE_END);
+	name_button.set_sizing_text ("MMMM");
+	name_button.set_size_request (0, -1);
+	update_name ();
+	update_color ();
+	name_button.signal_size_allocate ().connect (
+		sigc::mem_fun (*this, &TrackHeader::name_button_resized));
+	name_button.show ();
 
-	// Add toolbar to frame body
-	add (*track_toolbar);
+	vbox.set_spacing (0);
+	vbox.pack_start (name_button, Gtk::PACK_SHRINK);
+	vbox.pack_start (*track_toolbar, Gtk::PACK_SHRINK);
+	vbox.show ();
+	add (vbox);
 
-	// The following is disabled cause it does not look so well.
-	//
-	// // Use the track's color as the frame's background, matching the
-	// // color used for the left/right separator columns in the grid
-	// // (see Grid::redisplay_left_right_separator). If the track isn't
-	// // currently visible in the public editor, time_axis_view_from_stripable
-	// // returns nullptr and we leave the frame's background untouched.
-	// if (TimeAxisView* tav = te.public_editor.time_axis_view_from_stripable (tp->track)) {
-	// 	modify_bg (Gtk::STATE_NORMAL, tav->color ());
-	// }
+	set_label ("");
+	set_shadow_type (Gtk::SHADOW_IN);
+	set_name ("MixerStripFrame");
+
+	// Follow track name and colour changes. Route names are announced on the
+	// route itself, colours on its presentation info.
+	track->PropertyChanged.connect (property_connections, invalidator (*this),
+	                                sigc::mem_fun (*this, &TrackHeader::property_changed),
+	                                gui_context ());
+	track->presentation_info ().PropertyChanged.connect (property_connections, invalidator (*this),
+	                                                      sigc::mem_fun (*this, &TrackHeader::property_changed),
+	                                                      gui_context ());
 
 	show ();
 }
 
 TrackHeader::~TrackHeader ()
 {
+	property_connections.drop_connections ();
 	delete track_toolbar;
+}
+
+void
+TrackHeader::update_name ()
+{
+	if (!track) {
+		return;
+	}
+
+	const std::string name = track->name ();
+	name_button.set_text (name);
+	ArdourWidgets::set_tooltip (name_button, Gtkmm2ext::markup_escape_text (name));
+}
+
+void
+TrackHeader::update_color ()
+{
+	if (!track) {
+		return;
+	}
+
+	const uint32_t color = track->color ();
+	name_button.set_fixed_colors (color, color);
+}
+
+void
+TrackHeader::property_changed (const PBD::PropertyChange& what_changed)
+{
+	if (what_changed.contains (ARDOUR::Properties::name)) {
+		update_name ();
+	}
+	if (what_changed.contains (ARDOUR::Properties::color)) {
+		update_color ();
+	}
+}
+
+void
+TrackHeader::name_button_resized (Gtk::Allocation& alloc)
+{
+	name_button.set_layout_ellipsize_width (alloc.get_width () * PANGO_SCALE);
+}
+
+void
+TrackHeader::set_selected (bool selected)
+{
+	if (_selected == selected) {
+		return;
+	}
+
+	_selected = selected;
+
+	if (_selected) {
+		set_shadow_type (Gtk::SHADOW_ETCHED_OUT);
+		set_name ("MixerStripSelectedFrame");
+	} else {
+		set_shadow_type (Gtk::SHADOW_IN);
+		set_name ("MixerStripFrame");
+	}
+
+	queue_draw ();
 }
 
 int

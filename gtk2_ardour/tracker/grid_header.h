@@ -46,6 +46,7 @@ public:
 	~GridHeader ();
 
 	void setup_track_headers ();
+	void set_selected_track (TrackPattern* tp);
 
 	void set_time_header_size (int width=-1, int height=-1);
 	void set_track_header_size (int mti, int width=-1, int height=-1);

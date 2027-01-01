@@ -101,16 +101,25 @@ GridHeader::setup_track_headers ()
 			track_headers.push_back (std::make_unique<TrackHeader> (tracker_editor, tp, mti));
 			track_headers_hbox.pack_start (*track_headers.back (), Gtk::PACK_SHRINK);
 		}
-		return;
+	} else {
+		// No structural change: only update visibility.
+		for (size_t mti = 0; mti < tracker_editor.grid.pattern.tps.size (); mti++) {
+			if (tracker_editor.grid.pattern.tps[mti]->enabled) {
+				track_headers[mti]->show ();
+			} else {
+				track_headers[mti]->hide ();
+			}
+		}
 	}
 
-	// No structural change: only update visibility.
-	for (size_t mti = 0; mti < tracker_editor.grid.pattern.tps.size (); mti++) {
-		if (tracker_editor.grid.pattern.tps[mti]->enabled) {
-			track_headers[mti]->show ();
-		} else {
-			track_headers[mti]->hide ();
-		}
+	set_selected_track (tracker_editor.grid.current_tp);
+}
+
+void
+GridHeader::set_selected_track (TrackPattern* tp)
+{
+	for (auto& track_header : track_headers) {
+		track_header->set_selected (track_header->track_pattern == tp);
 	}
 }
 

@@ -19,7 +19,13 @@
 #ifndef __ardour_tracker_track_header_h_
 #define __ardour_tracker_track_header_h_
 
+#include <ytkmm/box.h>
 #include <ytkmm/frame.h>
+
+#include "pbd/properties.h"
+#include "pbd/signals.h"
+
+#include "widgets/ardour_button.h"
 
 #include "track_pattern.h"
 #include "track_toolbar.h"
@@ -36,9 +42,22 @@ public:
 
 	int get_min_width () const;
 
+	void update_name ();
+	void update_color ();
+	void set_selected (bool selected);
+
 	TrackPtr track;
 	TrackPattern* track_pattern;
 	TrackToolbar* track_toolbar;
+
+private:
+	void property_changed (const PBD::PropertyChange& what_changed);
+	void name_button_resized (Gtk::Allocation& alloc);
+
+	Gtk::VBox vbox;
+	ArdourWidgets::ArdourButton name_button;
+	PBD::ScopedConnectionList property_connections;
+	bool _selected;
 };
 
 } // ~namespace tracker

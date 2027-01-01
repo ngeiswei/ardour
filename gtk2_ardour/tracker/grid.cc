@@ -5164,6 +5164,11 @@ Grid::set_current_col (TreeViewColumn* col)
 		select_current_track();
 		unset_step_editing_previous_track ();
 		set_step_editing_current_track ();
+
+		if (tracker_editor.grid_header) {
+			tracker_editor.grid_header->set_selected_track (current_tp);
+		}
+		queue_draw ();
 	}
 
 	// Now display current row cursor background colors
