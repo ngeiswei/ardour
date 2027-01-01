@@ -61,8 +61,22 @@ TrackToolbar::TrackToolbar (TrackerEditor& te, TrackPattern* tp, int mti)
 
 TrackToolbar::~TrackToolbar ()
 {
+	/* The controller menu is normally a submenu of an item inside
+	 * automation_action_menu.  Detach and delete it first: destroying the
+	 * parent menu would destroy the submenu itself, and the pointer would
+	 * then dangle.
+	 */
+	if (controller_menu) {
+		detach_menu (*controller_menu);
+		delete controller_menu;
+		controller_menu = nullptr;
+	}
+
+	/* subplugin_menu is a member and would otherwise be destroyed by its
+	 * parent menu item when automation_action_menu is deleted.  Detach it so
+	 * its own destructor can take care of it exactly once. */
+	detach_menu (subplugin_menu);
 	delete automation_action_menu;
-	delete controller_menu;
 }
 
 void

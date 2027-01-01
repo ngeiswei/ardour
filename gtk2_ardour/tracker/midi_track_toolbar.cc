@@ -224,7 +224,12 @@ void
 MidiTrackToolbar::build_automation_menu ()
 {
 	/* The base rebuild (if any) destroys the old top-level menu and with it
-	 * the MIDI items; forget their pointers. */
+	 * the MIDI items; forget their pointers.  Detach the controller menu
+	 * first, otherwise destroying its parent menu item would destroy it and
+	 * leave controller_menu dangling. */
+	if (controller_menu) {
+		detach_menu (*controller_menu);
+	}
 	_midi_menu_items.clear ();
 	_channel_command_menu_map.clear ();
 	_controller_menu_map.clear ();
@@ -251,7 +256,11 @@ MidiTrackToolbar::build_midi_automation_menu ()
 
 	/* Remove the MIDI items appended on the previous popup, leaving the
 	 * persistent base menu (show/hide, processor and main automation)
-	 * untouched. */
+	 * untouched.  Detach the controller menu first: its parent menu item is
+	 * about to be destroyed, and a menu item destroys its submenu. */
+	if (controller_menu) {
+		detach_menu (*controller_menu);
+	}
 	for (Gtk::MenuItem* item : _midi_menu_items) {
 		automation_items.remove (*item);
 	}
@@ -305,8 +314,14 @@ void
 MidiTrackToolbar::build_controller_menu ()
 {
 	/* An already built controller menu cannot be reattached, so rebuild it
-	 * using the same MIDNAM/channel-aware builder as the other MIDI views. */
-	delete controller_menu;
+	 * using the same MIDNAM/channel-aware builder as the other MIDI views.
+	 * Detach before deleting so an attached parent never retains a dangling
+	 * submenu pointer. */
+	if (controller_menu) {
+		detach_menu (*controller_menu);
+		delete controller_menu;
+		controller_menu = nullptr;
+	}
 	controller_menu = new Menu;
 	controller_menu->set_name ("ArdourContextMenu");
 
