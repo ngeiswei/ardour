@@ -72,12 +72,14 @@ private:
 	struct Columns : public Gtk::TreeModel::ColumnRecord {
 		Columns () {
 			add (visible);
+			add (color);
 			add (name);
 			add (track);
 			add (region);
 		}
 
 		Gtk::TreeModelColumn<bool>        visible;
+		Gtk::TreeModelColumn<std::string> color;
 		Gtk::TreeModelColumn<std::string> name;
 		Gtk::TreeModelColumn<TrackPtr>    track;
 		Gtk::TreeModelColumn<RegionPtr>   region;

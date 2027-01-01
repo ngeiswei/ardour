@@ -74,6 +74,18 @@ ShowTracksAndRegions::ShowTracksAndRegions (TrackerEditor&)
 	}
 	tree_view.append_column (*visible_column);
 
+	Gtk::TreeViewColumn* color_column = Gtk::manage (new Gtk::TreeViewColumn (""));
+	Gtk::CellRendererText* color_renderer = Gtk::manage (new Gtk::CellRendererText ());
+	color_renderer->property_text () = " ";
+	color_renderer->property_xpad () = 0;
+	color_renderer->property_ypad () = 0;
+	color_column->pack_start (*color_renderer, true);
+	color_column->add_attribute (color_renderer->property_cell_background (), columns.color);
+	color_column->set_sizing (Gtk::TREE_VIEW_COLUMN_FIXED);
+	color_column->set_fixed_width (std::max (
+		5, (int) rint (5 * UIConfiguration::instance ().get_ui_scale ())));
+	color_column->set_expand (false);
+
 	Gtk::TreeViewColumn* name_column =
 		Gtk::manage (new Gtk::TreeViewColumn (_("Track / Region"), columns.name));
 	name_column->set_sizing (Gtk::TREE_VIEW_COLUMN_FIXED);
@@ -85,6 +97,13 @@ ShowTracksAndRegions::ShowTracksAndRegions (TrackerEditor&)
 		name_renderer->property_ellipsize () = Pango::ELLIPSIZE_END;
 	}
 	tree_view.append_column (*name_column);
+
+	// Keep the expander arrow in the name column rather than in the visibility
+	// checkbox column.
+	tree_view.set_expander_column (*name_column);
+
+	// Colour swatch: fixed-width cue at the far right of the tree.
+	tree_view.append_column (*color_column);
 
 	scroller.add (tree_view);
 	scroller.set_policy (Gtk::POLICY_AUTOMATIC, Gtk::POLICY_AUTOMATIC);
@@ -142,8 +161,12 @@ ShowTracksAndRegions::reset (const TrackRegionsMap& selected_regions_per_track)
 				selected_regions = selected_it->second;
 			}
 
+			const std::string track_color =
+				TrackerUtils::color_to_string (track->color ());
+
 			Gtk::TreeModel::Row row = *(model->append ());
 			row[columns.visible] = track_visible;
+			row[columns.color] = track_color;
 			row[columns.name] = track->name ();
 			row[columns.track] = track;
 			row[columns.region] = RegionPtr ();
@@ -175,6 +198,7 @@ ShowTracksAndRegions::reset (const TrackRegionsMap& selected_regions_per_track)
 				for (auto const& region : regions) {
 					Gtk::TreeModel::Row child = *(model->append (row.children ()));
 					child[columns.visible] = selected_set.find (region) != selected_set.end ();
+					child[columns.color] = track_color;
 					child[columns.name] = region->name ();
 					child[columns.track] = track;
 					child[columns.region] = region;
