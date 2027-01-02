@@ -128,6 +128,12 @@ public:
 	// Coalesced deferred refresh after the visibility tree changes.
 	sigc::connection tracks_regions_refresh_connection;
 
+	// Tree signals are disconnected before the grid is torn down.
+	sigc::connection show_tracks_changed_connection;
+
+	// Purge cached pattern state when a tree track goes away.
+	sigc::connection track_dropped_connection;
+
 	ARDOUR::Session* session;
 
 	// Reference to the unique editor

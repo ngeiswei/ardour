@@ -21,21 +21,28 @@
 #include <set>
 #include <vector>
 
+#include <glibmm/main.h>
+
 #include "pbd/i18n.h"
+
+#include "gtkmm2ext/gui_thread.h"
 
 #include "ui_config.h"
 
 #include "ardour/midi_track.h"
 #include "ardour/playlist.h"
+#include "ardour/presentation_info.h"
 #include "ardour/region.h"
 #include "ardour/route.h"
 #include "ardour/session.h"
+#include "ardour/session_object.h"
 #include "ardour/stripable.h"
 #include "ardour/track.h"
 #include "ardour/types.h"
 
 #include "show_tracks_and_regions.h"
 
+using namespace Gtkmm2ext;
 using namespace Tracker;
 
 ShowTracksAndRegions::ShowTracksAndRegions (TrackerEditor&)
@@ -120,21 +127,64 @@ ShowTracksAndRegions::ShowTracksAndRegions (TrackerEditor&)
 
 ShowTracksAndRegions::~ShowTracksAndRegions ()
 {
+	rebuild_connection.disconnect ();
+	session_connections.drop_connections ();
+	track_connections.drop_connections ();
 }
 
 void
 ShowTracksAndRegions::set_session (ARDOUR::Session* s)
 {
+	if (session == s) {
+		return;
+	}
+
+	rebuild_connection.disconnect ();
+	session_connections.drop_connections ();
+	track_connections.drop_connections ();
 	session = s;
+
+	if (!session) {
+		return;
+	}
+
+	session->RouteAdded.connect (
+		session_connections, invalidator (*this),
+		[this] (ARDOUR::RouteList&) { schedule_rebuild (); },
+		gui_context ());
+
+	ARDOUR::PresentationInfo::Change.connect (
+		session_connections, invalidator (*this),
+		[this] (const PBD::PropertyChange& what_changed) {
+			if (what_changed.contains (ARDOUR::Properties::order)) {
+				schedule_rebuild ();
+			}
+		},
+		gui_context ());
 }
 
 void
 ShowTracksAndRegions::reset (const TrackRegionsMap& selected_regions_per_track)
 {
+	rebuild_connection.disconnect ();
+	rebuild (false, &selected_regions_per_track);
+}
+
+void
+ShowTracksAndRegions::rebuild (bool preserve_state, const TrackRegionsMap* reset_selection)
+{
 	_suppress_changed = true;
+
+	TrackVisibilityMap saved_track_visible;
+	RegionVisibilityMap saved_region_visible;
+	std::map<PBD::ID, RegionSeq> saved_audio_extents;
+	if (preserve_state) {
+		collect_state (saved_track_visible, saved_region_visible, saved_audio_extents);
+	}
 
 	model->clear ();
 	audio_extent_regions.clear ();
+	track_connections.drop_connections ();
 
 	if (session) {
 		std::shared_ptr<ARDOUR::RouteList> routes = session->get_tracks ();
@@ -152,13 +202,26 @@ ShowTracksAndRegions::reset (const TrackRegionsMap& selected_regions_per_track)
 		std::sort (tracks.begin (), tracks.end (), ARDOUR::Stripable::Sorter ());
 
 		for (auto const& track : tracks) {
-			TrackRegionsMap::const_iterator selected_it =
-				selected_regions_per_track.find (track);
-			const bool track_visible = selected_it != selected_regions_per_track.end ();
+			const PBD::ID track_id = track->id ();
 
-			RegionSeq selected_regions;
-			if (track_visible) {
-				selected_regions = selected_it->second;
+			bool track_visible = false;
+			RegionSeq reset_regions;
+			const std::map<PBD::ID, bool>* saved_regions = nullptr;
+
+			if (preserve_state) {
+				TrackVisibilityMap::const_iterator visible_it = saved_track_visible.find (track_id);
+				track_visible = visible_it != saved_track_visible.end () && visible_it->second;
+
+				RegionVisibilityMap::const_iterator regions_it = saved_region_visible.find (track_id);
+				if (regions_it != saved_region_visible.end ()) {
+					saved_regions = &regions_it->second;
+				}
+			} else if (reset_selection) {
+				TrackRegionsMap::const_iterator selected_it = reset_selection->find (track);
+				track_visible = selected_it != reset_selection->end ();
+				if (track_visible) {
+					reset_regions = selected_it->second;
+				}
 			}
 
 			const std::string track_color =
@@ -173,8 +236,8 @@ ShowTracksAndRegions::reset (const TrackRegionsMap& selected_regions_per_track)
 
 			MidiTrackPtr midi_track = std::dynamic_pointer_cast<ARDOUR::MidiTrack> (track);
 			if (midi_track) {
-				std::set<RegionPtr, std::owner_less<RegionPtr> > selected_set (
-					selected_regions.begin (), selected_regions.end ());
+				std::set<RegionPtr, std::owner_less<RegionPtr> > reset_set (
+					reset_regions.begin (), reset_regions.end ());
 				std::vector<RegionPtr> regions;
 
 				std::shared_ptr<ARDOUR::Playlist> playlist = midi_track->playlist ();
@@ -196,18 +259,37 @@ ShowTracksAndRegions::reset (const TrackRegionsMap& selected_regions_per_track)
 				                  });
 
 				for (auto const& region : regions) {
+					bool region_visible = false;
+					if (preserve_state) {
+						if (saved_regions) {
+							std::map<PBD::ID, bool>::const_iterator region_it =
+								saved_regions->find (region->id ());
+							region_visible = region_it != saved_regions->end () && region_it->second;
+						}
+					} else {
+						region_visible = reset_set.find (region) != reset_set.end ();
+					}
+
 					Gtk::TreeModel::Row child = *(model->append (row.children ()));
-					child[columns.visible] = selected_set.find (region) != selected_set.end ();
+					child[columns.visible] = region_visible;
 					child[columns.color] = track_color;
 					child[columns.name] = region->name ();
 					child[columns.track] = track;
 					child[columns.region] = region;
 				}
-			} else if (!selected_regions.empty ()) {
+			} else if (preserve_state) {
 				// Audio regions are not represented in the tracker, but the
 				// selected ones still define the visible time range.
-				audio_extent_regions[track] = selected_regions;
+				std::map<PBD::ID, RegionSeq>::const_iterator extent_it =
+					saved_audio_extents.find (track_id);
+				if (extent_it != saved_audio_extents.end ()) {
+					audio_extent_regions[track] = extent_it->second;
+				}
+			} else if (!reset_regions.empty ()) {
+				audio_extent_regions[track] = reset_regions;
 			}
+
+			connect_track_signals (track);
 		}
 	}
 
@@ -215,6 +297,257 @@ ShowTracksAndRegions::reset (const TrackRegionsMap& selected_regions_per_track)
 
 	_initialized = true;
 	_suppress_changed = false;
+
+	if (preserve_state) {
+		changed ();
+	}
+}
+
+void
+ShowTracksAndRegions::rebuild_preserving_state ()
+{
+	rebuild (true, nullptr);
+}
+
+void
+ShowTracksAndRegions::schedule_rebuild ()
+{
+	if (_suppress_changed || !session) {
+		return;
+	}
+	if (rebuild_connection.connected ()) {
+		return;
+	}
+	rebuild_connection = Glib::signal_idle ().connect ([this] () {
+		if (structure_changed ()) {
+			rebuild_preserving_state ();
+		}
+		return false;
+	});
+}
+
+bool
+ShowTracksAndRegions::structure_changed () const
+{
+	if (!session) {
+		return false;
+	}
+
+	std::shared_ptr<ARDOUR::RouteList> routes = session->get_tracks ();
+	std::vector<TrackPtr> tracks;
+
+	if (routes) {
+		for (auto const& route : *routes) {
+			TrackPtr track = std::dynamic_pointer_cast<ARDOUR::Track> (route);
+			if (track) {
+				tracks.push_back (track);
+			}
+		}
+	}
+
+	std::sort (tracks.begin (), tracks.end (), ARDOUR::Stripable::Sorter ());
+
+	Gtk::TreeModel::Children rows = model->children ();
+	if (rows.size () != tracks.size ()) {
+		return true;
+	}
+
+	Gtk::TreeModel::Children::const_iterator row_it = rows.begin ();
+	for (auto const& track : tracks) {
+		Gtk::TreeModel::Row row = *row_it;
+		TrackPtr row_track = row[columns.track];
+		if (!row_track || row_track->id () != track->id ()) {
+			return true;
+		}
+
+		MidiTrackPtr midi_track = std::dynamic_pointer_cast<ARDOUR::MidiTrack> (track);
+		if (!midi_track) {
+			if (!row.children ().empty ()) {
+				return true;
+			}
+			++row_it;
+			continue;
+		}
+
+		std::vector<RegionPtr> regions;
+		std::shared_ptr<ARDOUR::Playlist> playlist = midi_track->playlist ();
+		if (playlist) {
+			std::shared_ptr<ARDOUR::RegionList> region_list = playlist->region_list ();
+			if (region_list) {
+				for (auto const& region : *region_list) {
+					regions.push_back (region);
+				}
+			}
+		}
+
+		std::stable_sort (regions.begin (), regions.end (),
+		                  [] (const RegionPtr& a, const RegionPtr& b) {
+			                  if (a->position () != b->position ()) {
+				                  return a->position () < b->position ();
+			                  }
+			                  return a->layer () < b->layer ();
+		                  });
+
+		Gtk::TreeModel::Children children = row.children ();
+		if (children.size () != regions.size ()) {
+			return true;
+		}
+
+		Gtk::TreeModel::Children::const_iterator child_it = children.begin ();
+		for (auto const& region : regions) {
+			RegionPtr child_region = (*child_it)[columns.region];
+			if (!child_region || child_region->id () != region->id ()) {
+				return true;
+			}
+			++child_it;
+		}
+
+		++row_it;
+	}
+
+	return false;
+}
+
+void
+ShowTracksAndRegions::collect_state (TrackVisibilityMap& track_visible,
+                                     RegionVisibilityMap& region_visible,
+                                     std::map<PBD::ID, RegionSeq>& audio_extents) const
+{
+	Gtk::TreeModel::Children rows = model->children ();
+	for (Gtk::TreeModel::Children::const_iterator it = rows.begin ();
+	     it != rows.end (); ++it) {
+		Gtk::TreeModel::Row row = *it;
+		TrackPtr track = row[columns.track];
+		if (!track) {
+			continue;
+		}
+
+		const PBD::ID track_id = track->id ();
+		track_visible[track_id] = row[columns.visible];
+		std::map<PBD::ID, bool>& regions = region_visible[track_id];
+
+		Gtk::TreeModel::Children children = row.children ();
+		for (Gtk::TreeModel::Children::const_iterator child_it = children.begin ();
+		     child_it != children.end (); ++child_it) {
+			Gtk::TreeModel::Row child = *child_it;
+			RegionPtr region = child[columns.region];
+			if (region) {
+				regions[region->id ()] = child[columns.visible];
+			}
+		}
+	}
+
+	for (auto const& extent : audio_extent_regions) {
+		if (extent.first) {
+			audio_extents[extent.first->id ()] = extent.second;
+		}
+	}
+}
+
+void
+ShowTracksAndRegions::connect_track_signals (TrackPtr track)
+{
+	if (!track) {
+		return;
+	}
+
+	std::weak_ptr<ARDOUR::Track> weak_track = track;
+
+	// Route names are announced on the route itself.
+	track->PropertyChanged.connect (
+		track_connections, invalidator (*this),
+		[this, weak_track] (const PBD::PropertyChange& what_changed) {
+			if (what_changed.contains (ARDOUR::Properties::name)) {
+				if (TrackPtr t = weak_track.lock ()) {
+					update_track_row (t);
+				}
+			}
+		},
+		gui_context ());
+
+	// Colours are announced on the presentation info.
+	track->presentation_info ().PropertyChanged.connect (
+		track_connections, invalidator (*this),
+		[this, weak_track] (const PBD::PropertyChange& what_changed) {
+			if (what_changed.contains (ARDOUR::Properties::color)) {
+				if (TrackPtr t = weak_track.lock ()) {
+					update_track_row (t);
+				}
+			}
+		},
+		gui_context ());
+
+	track->DropReferences.connect (
+		track_connections, invalidator (*this),
+		[this, weak_track] () {
+			if (TrackPtr t = weak_track.lock ()) {
+				track_dropped (t);
+			}
+			schedule_rebuild ();
+		},
+		gui_context ());
+
+	track->PlaylistChanged.connect (
+		track_connections, invalidator (*this),
+		[this] () { schedule_rebuild (); },
+		gui_context ());
+
+	MidiTrackPtr midi_track = std::dynamic_pointer_cast<ARDOUR::MidiTrack> (track);
+	if (!midi_track) {
+		return;
+	}
+
+	std::shared_ptr<ARDOUR::Playlist> playlist = midi_track->playlist ();
+	if (!playlist) {
+		return;
+	}
+
+	playlist->RegionAdded.connect (
+		track_connections, invalidator (*this),
+		[this] (std::weak_ptr<ARDOUR::Region>) { schedule_rebuild (); },
+		gui_context ());
+
+	playlist->RegionRemoved.connect (
+		track_connections, invalidator (*this),
+		[this] (std::weak_ptr<ARDOUR::Region>) { schedule_rebuild (); },
+		gui_context ());
+
+	playlist->ContentsChanged.connect (
+		track_connections, invalidator (*this),
+		[this] () { schedule_rebuild (); },
+		gui_context ());
+}
+
+void
+ShowTracksAndRegions::update_track_row (TrackPtr track)
+{
+	if (!track) {
+		return;
+	}
+
+	const PBD::ID track_id = track->id ();
+	const std::string track_color =
+		TrackerUtils::color_to_string (track->color ());
+
+	Gtk::TreeModel::Children rows = model->children ();
+	for (Gtk::TreeModel::Children::const_iterator it = rows.begin ();
+	     it != rows.end (); ++it) {
+		Gtk::TreeModel::Row row = *it;
+		TrackPtr row_track = row[columns.track];
+		if (!row_track || row_track->id () != track_id) {
+			continue;
+		}
+
+		row[columns.name] = track->name ();
+		row[columns.color] = track_color;
+
+		Gtk::TreeModel::Children children = row.children ();
+		for (Gtk::TreeModel::Children::const_iterator child_it = children.begin ();
+		     child_it != children.end (); ++child_it) {
+			(*child_it)[columns.color] = track_color;
+		}
+		return;
+	}
 }
 
 TrackRegionsMap

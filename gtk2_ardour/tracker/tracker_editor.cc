@@ -96,8 +96,10 @@ TrackerEditor::TrackerEditor (Session* s, RegionSelection& rs)
 	set_session (s);
 
 	show_tracks_and_regions.set_session (s);
-	show_tracks_and_regions.changed.connect (
+	show_tracks_changed_connection = show_tracks_and_regions.changed.connect (
 		sigc::mem_fun (*this, &TrackerEditor::tracks_regions_changed));
+	track_dropped_connection = show_tracks_and_regions.track_dropped.connect (
+		[this] (TrackPtr track) { grid.forget_track (track); });
 
 	// The toplevel window's client-area GdkWindow is realized without
 	// GDK_BUTTON_PRESS_MASK (only the frame window gets it), so clicks on
@@ -117,6 +119,8 @@ TrackerEditor::~TrackerEditor ()
 	// torn down.
 	midi_event_connection.disconnect ();
 	tracks_regions_refresh_connection.disconnect ();
+	show_tracks_changed_connection.disconnect ();
+	track_dropped_connection.disconnect ();
 	content_connections.drop_connections ();
 
 	delete grid_header;
@@ -242,6 +246,7 @@ TrackerEditor::tracks_regions_changed ()
 	// cell-renderer callback can leave the views without a scheduled repaint.
 	tracks_regions_refresh_connection = Glib::signal_idle ().connect ([this] {
 		grid.refresh_structure (build_regions_per_track ());
+		track_headers_changed ();
 		return false;
 	});
 }

@@ -30,6 +30,9 @@
 #include <ytkmm/treestore.h>
 #include <ytkmm/treeview.h>
 
+#include "pbd/id.h"
+#include "pbd/signals.h"
+
 #include "tracker_utils.h"
 
 namespace ARDOUR {
@@ -68,6 +71,11 @@ public:
 	// reset().
 	sigc::signal<void> changed;
 
+	// Emitted when a session track is going away. The track is still alive
+	// while DropReferences is being emitted, so it can be used to purge any
+	// cached pattern state.
+	sigc::signal<void, TrackPtr> track_dropped;
+
 private:
 	struct Columns : public Gtk::TreeModel::ColumnRecord {
 		Columns () {
@@ -87,11 +95,31 @@ private:
 
 	void on_visible_toggled (const std::string& path);
 
+	typedef std::map<PBD::ID, bool> TrackVisibilityMap;
+	typedef std::map<PBD::ID, std::map<PBD::ID, bool> > RegionVisibilityMap;
+
+	// Rebuild the tree from the session.  When preserve_state is true, track
+	// and region check states are carried over by PBD::ID; otherwise they are
+	// taken from reset_selection.
+	void rebuild (bool preserve_state, const TrackRegionsMap* reset_selection);
+	void rebuild_preserving_state ();
+	void schedule_rebuild ();
+	bool structure_changed () const;
+	void connect_track_signals (TrackPtr track);
+	void update_track_row (TrackPtr track);
+	void collect_state (TrackVisibilityMap& track_visible,
+	                    RegionVisibilityMap& region_visible,
+	                    std::map<PBD::ID, RegionSeq>& audio_extents) const;
+
 	ARDOUR::Session* session;
 	Columns columns;
 	Glib::RefPtr<Gtk::TreeStore> model;
 	Gtk::TreeView tree_view;
 	Gtk::ScrolledWindow scroller;
+
+	PBD::ScopedConnectionList session_connections;
+	PBD::ScopedConnectionList track_connections;
+	sigc::connection rebuild_connection;
 
 	// Selected audio-track regions. Audio regions are not represented in the
 	// tracker, but their extent still determines the visible time range.
