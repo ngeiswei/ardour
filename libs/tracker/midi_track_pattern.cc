@@ -292,8 +292,13 @@ MidiTrackPattern::to_mri (int rowi) const
 		return -1;
 	}
 
-	// Check if rowi points to an existing region
+	// Check if rowi points to an existing, visible region.  Disabled regions are
+	// kept in mrps so their state can be reused when they are shown again, but
+	// rows covered only by a hidden region must be treated as undefined.
 	for (size_t mri = 0; mri < mrps.size (); mri++) {
+		if (!mrps[mri]->enabled) {
+			continue;
+		}
 		if (mrps[mri]->is_defined (to_rrri (rowi, mri))) {
 			return mri;
 		}

@@ -2078,6 +2078,17 @@ Grid::redisplay_undefined_note (TreeModel::Row& row, int mti, int cgi)
 	set_cell (row, columns->velocity[mti][cgi], "");
 	set_cell (row, columns->delay[mti][cgi], "");
 
+	// Clear any foreground/cursor/underline state left from a previously
+	// visible region, not just its background.
+	const std::string& passive_color = passive_foreground_color_str;
+	set_cell (row, columns->_note_foreground_color[mti][cgi], passive_color);
+	set_cell (row, columns->_channel_foreground_color[mti][cgi], passive_color);
+	set_cell (row, columns->_velocity_foreground_color[mti][cgi], passive_color);
+	set_cell (row, columns->_delay_foreground_color[mti][cgi], passive_color);
+	row[columns->_channel_attributes[mti][cgi]] = Pango::AttrList ();
+	row[columns->_velocity_attributes[mti][cgi]] = Pango::AttrList ();
+	row[columns->_delay_attributes[mti][cgi]] = Pango::AttrList ();
+
 	// TODO: replace gtk_bases_color by a custom one
 	const std::string& bases_color = gtk_bases_color_str;
 	set_cell (row, columns->_note_background_color[mti][cgi], bases_color);
@@ -2417,9 +2428,16 @@ Grid::get_track_content_width (int mti) const
 void
 Grid::redisplay_undefined_automation (Gtk::TreeModel::Row& row, int mti, int cgi)
 {
-	// Set empty forground
+	// Set empty foreground
 	set_cell (row, columns->automation[mti][cgi], "");
 	set_cell (row, columns->automation_delay[mti][cgi], "");
+
+	// Clear any foreground/cursor/underline state left from a previously
+	// visible region, not just its background.
+	set_cell (row, columns->_automation_foreground_color[mti][cgi], passive_foreground_color_str);
+	set_cell (row, columns->_automation_delay_foreground_color[mti][cgi], passive_foreground_color_str);
+	row[columns->_automation_attributes[mti][cgi]] = Pango::AttrList ();
+	row[columns->_automation_delay_attributes[mti][cgi]] = Pango::AttrList ();
 
 	// Set undefined background color
 	const std::string& bases_color = gtk_bases_color_str;
@@ -2674,10 +2692,27 @@ Grid::redisplay_cell_background (int row_idx, int col_idx)
 	}
 
 	Gtk::TreeModel::Row row = to_row (row_idx);
+
+	// This path restores cells when a subgrid selection is removed.  Use the
+	// same defined/undefined rule as a normal redisplay: on a MIDI track, a
+	// row outside every visible region must go back to the undefined colour,
+	// not to the row background.  Otherwise removing the selection from a
+	// cell whose region was hidden leaves that whole column group painted as
+	// if the region were still visible.
+	std::string background = row[columns->_background_color];
+	if (pattern.tps[mti]->is_midi_track_pattern () &&
+	    !is_region_defined (row_idx, mti)) {
+		background = gtk_bases_color_str;
+	}
+
 	if (is_note_type (col)) {
-		redisplay_note_background (row, mti, cgi);
+		set_cell (row, columns->_note_background_color[mti][cgi], background);
+		set_cell (row, columns->_channel_background_color[mti][cgi], background);
+		set_cell (row, columns->_velocity_background_color[mti][cgi], background);
+		set_cell (row, columns->_delay_background_color[mti][cgi], background);
 	} else if (is_automation_type (col)) {
-		redisplay_automation_background (row, mti, cgi);
+		set_cell (row, columns->_automation_background_color[mti][cgi], background);
+		set_cell (row, columns->_automation_delay_background_color[mti][cgi], background);
 	}
 }
 
@@ -2772,6 +2807,13 @@ Grid::redisplay_row_mti_automations_background_color (Gtk::TreeModel::Row& row, 
 void
 Grid::redisplay_current_row ()
 {
+	// Clear the old current-row highlight before doing anything else.  If the
+	// row is no longer valid, set_current_row() will not run and the previous
+	// row segment would otherwise keep its highlight.
+	if (current_row_idx != BasePattern::INVALID_ROW && current_row) {
+		redisplay_row_background (current_row, current_row_idx);
+	}
+
 	int current_row_idx_from_beats = pattern.row_at_beats (current_beats);
 
 	// A schema rebuild can change the global pattern range. If the old cursor
@@ -2962,14 +3004,13 @@ void
 Grid::redisplay_inter_midi_regions (int mti)
 {
 	// The set of region automation parameters is the same for every undefined
-	// row, and computing it walks the whole parameter map and allocates a set,
-	// so compute it once per track rather than once per row.
+	// row, so compute it once per track.  Use the track-wide enabled set rather
+	// than the first region's parameters: a region that is hidden can be the
+	// only one with a particular automation column visible, and its cells must
+	// still be cleared.
 	ParameterSet enabled_params;
-	if (pattern.tps[mti]->is_midi_track_pattern () &&
-	    !pattern.tps[mti]->midi_track_pattern ()->mrps.empty ()) {
-		// Consider the first region: the parameters should be the same in all
-		// other regions.
-		enabled_params = pattern.midi_region_pattern (mti, 0).mrap.get_enabled_parameters ();
+	if (const MidiTrackPattern* mtp = pattern.tps[mti]->midi_track_pattern ()) {
+		enabled_params = mtp->enabled_region_params;
 	}
 
 	TreeModel::Children::iterator row_it = model->children ().begin ();
@@ -2977,7 +3018,7 @@ Grid::redisplay_inter_midi_regions (int mti)
 	for (int row_idx = 0; row_idx < nrows; row_idx++, ++row_it) {
 		// Get row
 		TreeModel::Row row = *row_it;
-		if (!is_region_defined (row_idx, mti)) {
+		if (pattern.to_mri (row_idx, mti) < 0) {
 			redisplay_undefined_notes (row, mti);
 			redisplay_undefined_automations (row, mti, enabled_params);
 		}
