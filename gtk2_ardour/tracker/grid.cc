@@ -37,6 +37,7 @@
 #include <pangomm/attributes.h>
 
 #include <ytkmm/cellrenderercombo.h>
+#include <ytkmm/entry.h>
 #include <ytkmm/tooltip.h>
 
 #include "gtkmm2ext/actions.h"
@@ -3137,6 +3138,43 @@ Grid::note_cell_data (Gtk::CellRenderer* renderer, const Gtk::TreeModel::iterato
 }
 
 void
+Grid::automation_cell_data (Gtk::CellRenderer* renderer, const Gtk::TreeModel::iterator& iter, int mti, int cgi)
+{
+	CellRendererText* text_renderer = dynamic_cast<CellRendererText*> (renderer);
+	if (!text_renderer) {
+		return;
+	}
+
+	Gtk::TreeModel::Row row = *iter;
+	text_renderer->property_text () =
+		align_number_for_decimals (row[columns->automation[mti][cgi]]);
+}
+
+std::string
+Grid::align_number_for_decimals (const std::string& text) const
+{
+	if (text.empty () || !TrackerUtils::is_number<double> (text, base ())) {
+		return text;
+	}
+
+	// Right-align with a fixed-width suffix so that the unit digit stays in the
+	// same place for both integers and values with a fractional part.  The
+	// suffix is the decimal point plus the maximum number of fractional digits;
+	// integers get the whole suffix as trailing spaces.
+	const size_t point = TrackerUtils::point_position (text);
+	const int suffix = point < text.size () ? (int) (text.size () - point) : 0;
+	const int target = precision () + 1;
+
+	if (suffix >= target) {
+		return text;
+	}
+
+	std::string padded = text;
+	padded.append (target - suffix, ' ');
+	return padded;
+}
+
+void
 Grid::redisplay_selection ()
 {
 	if (!model) {
@@ -4372,6 +4410,18 @@ Grid::editing_started (CellEditable* ed, const std::string& path, int mti, int c
 	edit_mri = pattern.to_mri (edit_row_idx, edit_mti);
 	edit_cgi = cgi;
 	editing_editable = ed;
+
+	// Numeric cells are decorated with trailing spaces for decimal alignment.
+	// Do not show those spaces in the inline editor.
+	if (Gtk::Entry* entry = dynamic_cast<Gtk::Entry*> (ed)) {
+		const std::string text = entry->get_text ();
+		const size_t end = text.find_last_not_of (' ');
+		const std::string trimmed = end == std::string::npos ? std::string () : text.substr (0, end + 1);
+		if (trimmed != text) {
+			entry->set_text (trimmed);
+			entry->select_region (0, -1);
+		}
+	}
 
 	// For now set the current cursor to the edit cursor
 	current_mti = mti;
@@ -6363,6 +6413,9 @@ Grid::setup_note_channel_column (int mti, int cgi)
 	// Link attributes
 	channel_columns[mti][cgi]->add_attribute (channel_cellrenderer->property_attributes (), columns->_channel_attributes[mti][cgi]);
 
+	channel_cellrenderer->property_alignment () = Pango::Alignment::ALIGN_RIGHT;
+	channel_cellrenderer->property_xalign () = 1.0;
+
 	// Link to editing methods
 	channel_cellrenderer->signal_editing_started ().connect (sigc::bind (sigc::mem_fun (*this, &Grid::editing_note_channel_started), mti, cgi));
 	channel_cellrenderer->signal_editing_canceled ().connect (sigc::mem_fun (*this, &Grid::editing_canceled));
@@ -6389,10 +6442,8 @@ Grid::setup_note_velocity_column (int mti, int cgi)
 	// Link to attributes
 	velocity_columns[mti][cgi]->add_attribute (velocity_cellrenderer->property_attributes (), columns->_velocity_attributes[mti][cgi]);
 
-	// Link to alignment
-	// TODO: support aligment
-	velocity_columns[mti][cgi]->add_attribute (velocity_cellrenderer->property_alignment (), columns->_velocity_alignment[mti][cgi]);
-	// velocity_cellrenderer->property_alignment () = Pango::Alignment::ALIGN_RIGHT;
+	velocity_cellrenderer->property_alignment () = Pango::Alignment::ALIGN_RIGHT;
+	velocity_cellrenderer->property_xalign () = 1.0;
 
 	// Link to editing methods
 	velocity_cellrenderer->signal_editing_started ().connect (sigc::bind (sigc::mem_fun (*this, &Grid::editing_note_velocity_started), mti, cgi));
@@ -6419,6 +6470,9 @@ Grid::setup_note_delay_column (int mti, int cgi)
 
 	// Link attributes
 	delay_columns[mti][cgi]->add_attribute (delay_cellrenderer->property_attributes (), columns->_delay_attributes[mti][cgi]);
+
+	delay_cellrenderer->property_alignment () = Pango::Alignment::ALIGN_RIGHT;
+	delay_cellrenderer->property_xalign () = 1.0;
 
 	// Link to editing methods
 	delay_cellrenderer->signal_editing_started ().connect (sigc::bind (sigc::mem_fun (*this, &Grid::editing_note_delay_started), mti, cgi));
@@ -6459,6 +6513,11 @@ Grid::setup_automation_column (int mti, int cgi)
 	// Link attributes
 	automation_columns[mti][cgi]->add_attribute (automation_cellrenderer->property_attributes (), columns->_automation_attributes[mti][cgi]);
 
+	automation_cellrenderer->property_alignment () = Pango::Alignment::ALIGN_RIGHT;
+	automation_cellrenderer->property_xalign () = 1.0;
+	automation_columns[mti][cgi]->set_cell_data_func (*automation_cellrenderer,
+		sigc::bind (sigc::mem_fun (*this, &Grid::automation_cell_data), mti, cgi));
+
 	// Link to editing methods
 	automation_cellrenderer->signal_editing_started ().connect (sigc::bind (sigc::mem_fun (*this, &Grid::editing_automation_started), mti, cgi));
 	automation_cellrenderer->signal_editing_canceled ().connect (sigc::mem_fun (*this, &Grid::editing_canceled));
@@ -6485,6 +6544,9 @@ Grid::setup_automation_delay_column (int mti, int cgi)
 
 	// Link attributes
 	automation_delay_columns[mti][cgi]->add_attribute (automation_delay_cellrenderer->property_attributes (), columns->_automation_delay_attributes[mti][cgi]);
+
+	automation_delay_cellrenderer->property_alignment () = Pango::Alignment::ALIGN_RIGHT;
+	automation_delay_cellrenderer->property_xalign () = 1.0;
 
 	// Link to editing methods
 	automation_delay_cellrenderer->signal_editing_started ().connect (sigc::bind (sigc::mem_fun (*this, &Grid::editing_automation_delay_started), mti, cgi));

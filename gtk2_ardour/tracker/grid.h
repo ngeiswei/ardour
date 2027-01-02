@@ -273,6 +273,8 @@ public:
 	void redisplay_note (int mti, int mri, int cgi, int row_idx, const MidiNotesPattern& mnp);
 	void redisplay_note_row (Gtk::TreeModel::Row& row, int mti, int mri, int cgi, int row_idx, const MidiNotesPattern& mnp);
 	void note_cell_data (Gtk::CellRenderer* renderer, const Gtk::TreeModel::iterator& iter, int mti, int cgi, TrackerColumn::NoteType type);
+	void automation_cell_data (Gtk::CellRenderer* renderer, const Gtk::TreeModel::iterator& iter, int mti, int cgi);
+	std::string align_number_for_decimals (const std::string& text) const;
 	void redisplay_selection ();
 	void redisplay_cell_selection (int row_idx, int col_idx);
 	void redisplay_note_cell_selection (int row_idx, const Gtk::TreeViewColumn* col);
