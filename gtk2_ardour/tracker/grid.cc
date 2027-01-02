@@ -2134,8 +2134,11 @@ Grid::on_grid_expose (GdkEventExpose* ev)
 			return false;
 		}
 
+		// take_copy=true: the temporary RefPtr must own a reference.
+		// Wrapping a borrowed GdkWindow with take_copy=false would unref it
+		// when the RefPtr is destroyed, leaving the TreeView windows stale.
 		Cairo::RefPtr<Cairo::Context> cr =
-			Glib::wrap (ev->window)->create_cairo_context ();
+			Glib::wrap (ev->window, true)->create_cairo_context ();
 		if (!cr) {
 			return false;
 		}

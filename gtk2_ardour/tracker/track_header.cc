@@ -152,7 +152,11 @@ TrackHeader::on_expose_event (GdkEventExpose* ev)
 		return false;
 	}
 
-	Cairo::RefPtr<Cairo::Context> cr = Glib::wrap (ev->window)->create_cairo_context ();
+	// take_copy=true: the temporary RefPtr must own a reference.  Wrapping a
+	// borrowed GdkWindow with take_copy=false would unref it on destruction and
+	// leave the widget's cached parent window stale.
+	Cairo::RefPtr<Cairo::Context> cr =
+		Glib::wrap (ev->window, true)->create_cairo_context ();
 	if (!cr) {
 		return false;
 	}
