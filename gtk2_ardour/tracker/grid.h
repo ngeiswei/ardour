@@ -471,6 +471,7 @@ public:
 	void setup_init_cursor ();
 	void setup_init_row ();
 	void setup_init_col ();
+	bool on_expose_event (GdkEventExpose* ev) override;
 private:
 	void setup_right_padding_column (int mti);
 	void padding_cell_data (Gtk::CellRenderer*, const Gtk::TreeModel::iterator&, int mti);

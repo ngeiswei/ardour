@@ -130,12 +130,6 @@ Grid::Grid (TrackerEditor& te)
 	read_keyboard_layout ();
 	read_colors ();
 
-	// Overlay the region boundary lines on top of the rendered cells.  The
-	// default of Gtk::Widget::signal_expose_event().connect() is to invoke the
-	// handler after the default handler (i.e. after the tree view has drawn its
-	// cells), which is exactly what we need.
-	signal_expose_event ().connect (sigc::mem_fun (*this, &Grid::on_grid_expose));
-
 	// The grid and the frozen time view lay their rows out independently, so
 	// keep their explicit row height in sync whenever the widget font (and
 	// therefore the font metrics) may have changed.
@@ -2070,15 +2064,102 @@ Grid::region_boundary_rows (int mti) const
 }
 
 bool
+Grid::on_expose_event (GdkEventExpose* ev)
+{
+	// Let the TreeView paint its cells and column headers first, then overlay
+	// the track boundaries and selected contour on top.  Overriding the class
+	// handler (rather than connecting an after-signal handler) also guarantees
+	// that the column-header window is painted after its no-window column
+	// buttons, even though gtk_tree_view_expose() returns TRUE for that window.
+	const bool handled = Gtk::TreeView::on_expose_event (ev);
+	on_grid_expose (ev);
+	return handled;
+}
+
+bool
 Grid::on_grid_expose (GdkEventExpose* ev)
 {
-	// Only overlay the scrolling content window; expose events for the tree
-	// view's frame window must be left untouched.
 	if (!model || pattern.global_nrows == 0) {
 		return false;
 	}
+
 	Glib::RefPtr<Gdk::Window> bin_window = get_bin_window ();
-	if (!bin_window || ev->window != bin_window->gobj ()) {
+	if (!bin_window) {
+		return false;
+	}
+
+	const bool is_bin_window = ev->window == bin_window->gobj ();
+	bool is_header_window = false;
+	if (!is_bin_window) {
+		// The TreeView's column-header window is a child of the widget window
+		// (the bin window is its sibling).  Its expose reaches this handler,
+		// which lets us continue the selected contour through the column labels.
+		Glib::RefPtr<Gdk::Window> widget_window = get_window ();
+		if (widget_window &&
+		    gdk_window_get_parent (ev->window) == widget_window->gobj ()) {
+			is_header_window = true;
+		}
+	}
+	if (!is_bin_window && !is_header_window) {
+		return false;
+	}
+
+	const std::vector<std::pair<int, int> > ranges = track_x_ranges ();
+	if (ranges.empty ()) {
+		return false;
+	}
+
+	// The selected contour is drawn around the current track only while
+	// current_tp still matches the pattern at current_mti.  This avoids
+	// outlining another track after the current one has been hidden.
+	const bool have_contour =
+		current_mti >= 0 && current_mti < (int)pattern.tps.size () &&
+		current_mti < (int)ranges.size () &&
+		pattern.tps[current_mti].get () == current_tp &&
+		pattern.tps[current_mti]->enabled &&
+		pattern.tps[current_mti]->track;
+
+	std::vector<double> solid_line;
+
+	// Column-header window: draw only the vertical sides of the contour.  The
+	// top edge is in TrackHeader and the bottom edge is in the bin window.
+	if (is_header_window) {
+		if (!have_contour) {
+			return false;
+		}
+
+		const int left = ranges[current_mti].first;
+		const int right = ranges[current_mti].second;
+		if (right <= left) {
+			return false;
+		}
+
+		Cairo::RefPtr<Cairo::Context> cr =
+			Glib::wrap (ev->window)->create_cairo_context ();
+		if (!cr) {
+			return false;
+		}
+
+		cr->save ();
+		cr->rectangle (ev->area.x, ev->area.y, ev->area.width, ev->area.height);
+		cr->clip ();
+
+		const Color contour_color =
+			UIConfiguration::instance ().color ("gtk_bright_indicator");
+		Gtkmm2ext::set_source_rgba (cr, contour_color);
+		cr->set_dash (solid_line, 0.0);
+		cr->set_line_width (2.0);
+
+		const double height = gdk_window_get_height (ev->window);
+		const double x1 = left + 1.0;
+		const double x2 = right - 1.0;
+		cr->move_to (x1, 0.0);
+		cr->line_to (x1, height);
+		cr->move_to (x2, 0.0);
+		cr->line_to (x2, height);
+		cr->stroke ();
+
+		cr->restore ();
 		return false;
 	}
 
@@ -2101,11 +2182,6 @@ Grid::on_grid_expose (GdkEventExpose* ev)
 		}
 	}
 	if (!y_col) {
-		return false;
-	}
-
-	const std::vector<std::pair<int, int> > ranges = track_x_ranges ();
-	if (ranges.empty ()) {
 		return false;
 	}
 
@@ -2142,7 +2218,6 @@ Grid::on_grid_expose (GdkEventExpose* ev)
 	// Solid vertical line at each edge of every track band. These replace the
 	// old solid colour separator columns. The horizontal region boundaries
 	// below stay dashed, but the vertical track boundaries are plain lines.
-	std::vector<double> solid_line;
 	cr->set_dash (solid_line, 0.0);
 	cr->set_line_width (2.0);
 	for (size_t mti = 0; mti < pattern.tps.size () && mti < ranges.size (); mti++) {
@@ -2207,14 +2282,10 @@ Grid::on_grid_expose (GdkEventExpose* ev)
 		cr->stroke ();
 	}
 
-	// Selected-track contour around the whole track band.  current_tp guards
-	// against drawing around another track after the current one was hidden:
-	// if it is no longer the pattern at current_mti, skip the contour.
-	if (current_mti >= 0 && current_mti < (int)pattern.tps.size () &&
-	    current_mti < (int)ranges.size () &&
-	    pattern.tps[current_mti].get () == current_tp &&
-	    pattern.tps[current_mti]->enabled &&
-	    pattern.tps[current_mti]->track) {
+	// Selected-track contour.  The top edge is drawn by TrackHeader and the
+	// vertical sides continue through the column-header window above, so only
+	// the vertical sides and the bottom edge are drawn here.
+	if (have_contour) {
 		const int left = ranges[current_mti].first;
 		const int right = ranges[current_mti].second;
 		if (right > left) {
@@ -2225,14 +2296,16 @@ Grid::on_grid_expose (GdkEventExpose* ev)
 			cr->set_dash (solid_line, 0.0);
 			cr->set_line_width (2.0);
 
-			// Inset by half the stroke width so the 2px rectangle stays
-			// entirely inside the track band.
-			const double x = left + x_offset + 1.0;
-			const double y = y_top + 1.0;
-			const double w = (right - left) - 2.0;
-			const double h = (y_bottom - y_top) - 2.0;
-			if (w > 0.0 && h > 0.0) {
-				cr->rectangle (x, y, w, h);
+			const double x1 = left + x_offset + 1.0;
+			const double x2 = right + x_offset - 1.0;
+			const double bottom = y_bottom - 1.0;
+			if (bottom > 0.0 && x2 > x1) {
+				cr->move_to (x1, 0.0);
+				cr->line_to (x1, bottom);
+				cr->move_to (x2, 0.0);
+				cr->line_to (x2, bottom);
+				cr->move_to (x1, bottom);
+				cr->line_to (x2, bottom);
 				cr->stroke ();
 			}
 		}

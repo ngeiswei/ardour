@@ -18,8 +18,13 @@
 
 #include <iostream>
 
+#include <cairomm/context.h>
+
+#include "gtkmm2ext/colors.h"
 #include "gtkmm2ext/gui_thread.h"
 #include "gtkmm2ext/utils.h"
+
+#include "ui_config.h"
 
 #include "widgets/tooltips.h"
 
@@ -60,6 +65,12 @@ TrackHeader::TrackHeader (TrackerEditor& te, TrackPattern* tp, int mti)
 	name_button.signal_size_allocate ().connect (
 		sigc::mem_fun (*this, &TrackHeader::name_button_resized));
 	name_button.show ();
+
+	// The selected contour is continued through the grid column headers and
+	// the grid rows by Grid::on_grid_expose().  Here we draw the top and side
+	// edges and remove the frame's bottom edge so the result is one outline.
+	signal_expose_event ().connect (
+		sigc::mem_fun (*this, &TrackHeader::on_expose_event));
 
 	vbox.set_spacing (0);
 	vbox.pack_start (name_button, Gtk::PACK_SHRINK);
@@ -127,6 +138,67 @@ void
 TrackHeader::name_button_resized (Gtk::Allocation& alloc)
 {
 	name_button.set_layout_ellipsize_width (alloc.get_width () * PANGO_SCALE);
+}
+
+bool
+TrackHeader::on_expose_event (GdkEventExpose* ev)
+{
+	if (!_selected || !track || !ev) {
+		return false;
+	}
+
+	const Gtk::Allocation alloc = get_allocation ();
+	if (alloc.get_width () <= 2 || alloc.get_height () <= 2) {
+		return false;
+	}
+
+	Cairo::RefPtr<Cairo::Context> cr = Glib::wrap (ev->window)->create_cairo_context ();
+	if (!cr) {
+		return false;
+	}
+
+	cr->save ();
+	cr->rectangle (ev->area.x, ev->area.y, ev->area.width, ev->area.height);
+	cr->clip ();
+	cr->rectangle (alloc.get_x (), alloc.get_y (), alloc.get_width (), alloc.get_height ());
+	cr->clip ();
+
+	// Remove the frame's bottom border.  Otherwise it would close this part of
+	// the contour and leave a horizontal line where the grid continues.
+	Gtk::Widget* parent = get_parent ();
+	Glib::RefPtr<Gtk::Style> bg_style =
+		parent ? parent->get_style () : get_style ();
+	const Gdk::Color bg = bg_style->get_bg (Gtk::STATE_NORMAL);
+	const int border = std::max (1, get_style ()->get_ythickness ());
+
+	cr->set_source_rgb (bg.get_red_p (), bg.get_green_p (), bg.get_blue_p ());
+	cr->rectangle (alloc.get_x (),
+	               alloc.get_y () + alloc.get_height () - border,
+	               alloc.get_width (), border);
+	cr->fill ();
+
+	// Draw the top and side edges in the same colour and width as the grid
+	// contour, over the frame's own selected border.
+	const Gtkmm2ext::Color contour_color =
+		UIConfiguration::instance ().color ("gtk_bright_indicator");
+	Gtkmm2ext::set_source_rgba (cr, contour_color);
+	cr->set_line_width (2.0);
+
+	const double x = alloc.get_x () + 1.0;
+	const double y = alloc.get_y () + 1.0;
+	const double w = alloc.get_width () - 2.0;
+	const double h = alloc.get_height () - 2.0;
+
+	cr->move_to (x, y);
+	cr->line_to (x + w, y);
+	cr->move_to (x, y);
+	cr->line_to (x, y + h);
+	cr->move_to (x + w, y);
+	cr->line_to (x + w, y + h);
+	cr->stroke ();
+
+	cr->restore ();
+	return false;
 }
 
 void

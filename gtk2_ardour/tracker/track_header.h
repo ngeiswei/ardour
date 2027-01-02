@@ -53,6 +53,7 @@ public:
 private:
 	void property_changed (const PBD::PropertyChange& what_changed);
 	void name_button_resized (Gtk::Allocation& alloc);
+	bool on_expose_event (GdkEventExpose* ev);
 
 	Gtk::VBox vbox;
 	ArdourWidgets::ArdourButton name_button;
