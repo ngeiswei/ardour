@@ -2207,6 +2207,37 @@ Grid::on_grid_expose (GdkEventExpose* ev)
 		cr->stroke ();
 	}
 
+	// Selected-track contour around the whole track band.  current_tp guards
+	// against drawing around another track after the current one was hidden:
+	// if it is no longer the pattern at current_mti, skip the contour.
+	if (current_mti >= 0 && current_mti < (int)pattern.tps.size () &&
+	    current_mti < (int)ranges.size () &&
+	    pattern.tps[current_mti].get () == current_tp &&
+	    pattern.tps[current_mti]->enabled &&
+	    pattern.tps[current_mti]->track) {
+		const int left = ranges[current_mti].first;
+		const int right = ranges[current_mti].second;
+		if (right > left) {
+			const Color contour_color =
+				UIConfiguration::instance ().color ("gtk_bright_indicator");
+			Gtkmm2ext::set_source_rgba (cr, contour_color);
+
+			cr->set_dash (solid_line, 0.0);
+			cr->set_line_width (2.0);
+
+			// Inset by half the stroke width so the 2px rectangle stays
+			// entirely inside the track band.
+			const double x = left + x_offset + 1.0;
+			const double y = y_top + 1.0;
+			const double w = (right - left) - 2.0;
+			const double h = (y_bottom - y_top) - 2.0;
+			if (w > 0.0 && h > 0.0) {
+				cr->rectangle (x, y, w, h);
+				cr->stroke ();
+			}
+		}
+	}
+
 	cr->restore ();
 
 	return false; // let the event propagate

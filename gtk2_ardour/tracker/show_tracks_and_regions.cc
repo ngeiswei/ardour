@@ -29,6 +29,8 @@
 
 #include "ui_config.h"
 
+#include "widgets/tooltips.h"
+
 #include "ardour/midi_track.h"
 #include "ardour/playlist.h"
 #include "ardour/presentation_info.h"
@@ -60,6 +62,10 @@ ShowTracksAndRegions::ShowTracksAndRegions (TrackerEditor&)
 	tree_view.set_reorderable (false);
 	tree_view.set_rules_hint (true);
 	tree_view.set_name ("EditGroupList");
+	ArdourWidgets::set_tooltip (
+		tree_view,
+		_("Tick a track to show it in the tracker. MIDI region ticks are\n"
+		  "independent, so hiding and showing a track keeps its region ticks."));
 
 	const int show_column_width = std::max (
 		40, (int) rint (40 * UIConfiguration::instance ().get_ui_scale ()));
