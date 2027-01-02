@@ -206,10 +206,14 @@ GridHeader::align ()
 void
 GridHeader::align_deferred ()
 {
-	// Coalesce: if a deferred alignment is already pending, do nothing.
-	if (align_deferred_connection.connected ()) {
-		return;
-	}
+	// Re-schedule rather than coalescing into an already pending idle.  A
+	// column visibility change resets the column width to zero and queues a
+	// TreeView resize; if an older idle (scheduled before that change) were
+	// kept, it would run first and align() would read the transient zero
+	// width, making the track padding column over-wide until the next window
+	// resize.  Pushing the idle to the back of the queue makes it run after
+	// the resize caused by the latest visibility change.
+	align_deferred_connection.disconnect ();
 	align_deferred_connection = Glib::signal_idle ().connect (
 		[this] () {
 			// Returning false disconnects the idle handler, so the
