@@ -73,12 +73,19 @@ GridScrollerHolder::desired_width () const
 		}
 	}
 
-	// Reserve the vertical scrollbar's width, so the grid content itself keeps
-	// exactly the width of the track-header band and the scrollbar sits at the
-	// right of the grid columns.
+	// Reserve the vertical scrollbar's width plus its spacing, so the grid
+	// content itself keeps exactly the width of the track-header band and the
+	// scrollbar sits at the right of the grid columns.  GtkScrolledWindow
+	// subtracts both from the viewport width when the vertical scrollbar is
+	// visible; omitting the spacing makes the content 2 px too narrow and the
+	// horizontal scrollbar appear even when it is not needed.
 	Gtk::VScrollbar* vscrollbar = scroller.get_vscrollbar ();
 	if (vscrollbar) {
 		width += vscrollbar->size_request ().width;
+
+		int scrollbar_spacing = 0;
+		scroller.get_style_property ("scrollbar-spacing", scrollbar_spacing);
+		width += scrollbar_spacing;
 	}
 
 	return width;
