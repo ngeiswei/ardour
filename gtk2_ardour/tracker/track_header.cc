@@ -78,7 +78,7 @@ TrackHeader::TrackHeader (TrackerEditor& te, TrackPattern* tp, int mti)
 	vbox.show ();
 	add (vbox);
 
-	set_label ("");
+	unset_label ();
 	set_shadow_type (Gtk::SHADOW_IN);
 	set_name ("MixerStripFrame");
 
