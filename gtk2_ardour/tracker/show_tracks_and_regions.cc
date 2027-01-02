@@ -43,12 +43,14 @@
 #include "ardour/types.h"
 
 #include "show_tracks_and_regions.h"
+#include "tracker_editor.h"
 
 using namespace Gtkmm2ext;
 using namespace Tracker;
 
-ShowTracksAndRegions::ShowTracksAndRegions (TrackerEditor&)
-	: session (nullptr)
+ShowTracksAndRegions::ShowTracksAndRegions (TrackerEditor& te)
+	: tracker_editor (te)
+	, session (nullptr)
 	, _initialized (false)
 	, _suppress_changed (false)
 {
@@ -62,6 +64,11 @@ ShowTracksAndRegions::ShowTracksAndRegions (TrackerEditor&)
 	tree_view.set_reorderable (false);
 	tree_view.set_rules_hint (true);
 	tree_view.set_name ("EditGroupList");
+
+	// Let tracker-wide shortcuts work while the visibility tree has focus.
+	signal_key_press_event ().connect (
+		[this] (GdkEventKey* ev) { return tracker_editor.activate_ardour_binding (ev); });
+
 	ArdourWidgets::set_tooltip (
 		tree_view,
 		_("Tick a track to show it in the tracker. MIDI region ticks are\n"
@@ -128,7 +135,7 @@ ShowTracksAndRegions::ShowTracksAndRegions (TrackerEditor&)
 	set_size_request (
 		std::max (120, (int) rint (120 * UIConfiguration::instance ().get_ui_scale ())),
 		-1);
-	show ();
+	// Hidden by default; toggled from the Tracker menu or Alt+V.
 }
 
 ShowTracksAndRegions::~ShowTracksAndRegions ()

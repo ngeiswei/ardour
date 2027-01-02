@@ -111,6 +111,8 @@ private:
 	                    RegionVisibilityMap& region_visible,
 	                    std::map<PBD::ID, RegionSeq>& audio_extents) const;
 
+	TrackerEditor& tracker_editor;
+
 	ARDOUR::Session* session;
 	Columns columns;
 	Glib::RefPtr<Gtk::TreeStore> model;

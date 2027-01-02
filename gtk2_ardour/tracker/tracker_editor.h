@@ -86,6 +86,7 @@ public:
 	void setup (RegionSelection& rs);
 
 	void resize_width ();
+	int update_min_width_hint ();
 
 	// TrackerContext interface
 	ARDOUR::Session* get_session () const;
@@ -195,6 +196,10 @@ private:
 	// True while a multi-cell edit (cut/paste) is being applied as one undo
 	// transaction.
 	bool _bulk_edit;
+
+	// Width needed for the toolbar/content side, excluding the visibility
+	// panel.  Used to choose the window's initial and minimum width.
+	int _content_min_width;
 
 	// Windows frozen by freeze_scroll_updates(), in nesting order.
 	std::vector<Glib::RefPtr<Gdk::Window> > _frozen_scroll_windows;

@@ -92,6 +92,7 @@ TrackerEditor::TrackerEditor (Session* s, RegionSelection& rs)
 	, grid_header (0)
 	, _first (true)
 	, _bulk_edit (false)
+	, _content_min_width (0)
 {
 	set_session (s);
 
@@ -438,6 +439,26 @@ TrackerEditor::window_button_press (GdkEventButton* ev)
 	return false;
 }
 
+int
+TrackerEditor::update_min_width_hint ()
+{
+	const float ui_scale = std::max (1.f, UIConfiguration::instance ().get_ui_scale ());
+	const int panel_min_width = std::max (120, (int) rint (120 * ui_scale));
+	const int divider_width = std::max (1, (int) rint (ui_scale));
+
+	int min_width = _content_min_width + 2 * vbox.get_border_width ();
+	if (show_tracks_and_regions.get_visible ()) {
+		min_width += panel_min_width + divider_width;
+	}
+
+	Gdk::Geometry geom;
+	geom.min_width = min_width;
+	geom.min_height = -1;
+	set_geometry_hints (*this, geom, Gdk::HINT_MIN_SIZE);
+
+	return min_width;
+}
+
 void
 TrackerEditor::resize_width ()
 {
@@ -584,6 +605,7 @@ TrackerEditor::setup_vbox ()
 	main_vbox.pack_start (body_hbox, true, true);
 
 	Gtk::Requisition toolbar_req = main_toolbar.size_request ();
+	_content_min_width = toolbar_req.width;
 	const float ui_scale = std::max (1.f, UIConfiguration::instance ().get_ui_scale ());
 	const int panel_min_width = std::max (120, (int) rint (120 * ui_scale));
 	const int divider_width = std::max (1, (int) rint (ui_scale));
@@ -609,21 +631,15 @@ TrackerEditor::setup_vbox ()
 	vbox.pack_start (content_pane, true, true);
 	add (vbox);
 
-	// Keep the whole main toolbar visible, and leave room for the visibility
-	// pane: shrinking below this would make the left column draw under the
-	// right pane. The grid itself remains shrinkable thanks to its horizontal
-	// scrollbar.
-	Gdk::Geometry geom;
-	geom.min_width = toolbar_req.width + panel_min_width + divider_width +
-		2 * vbox.get_border_width ();
-	geom.min_height = -1;
-	set_geometry_hints (*this, geom, Gdk::HINT_MIN_SIZE);
+	// Keep the whole main toolbar visible. The visibility panel only
+	// contributes when it is shown.
+	update_min_width_hint ();
 
 	// The toolbar's size request can be larger than the actual right edge of
 	// its visible contents (notably before the first realization). Once the
 	// first layout has happened, align the pane with the real toolbar content
 	// so the panel does not keep an artificial gap.
-	Glib::signal_idle ().connect_once ([this, panel_min_width, divider_width] {
+	Glib::signal_idle ().connect_once ([this] {
 		int content_width = 0;
 
 		// Widget allocations in this gtkmm build are in the same window
@@ -656,14 +672,16 @@ TrackerEditor::setup_vbox ()
 		}
 
 		if (content_width > 0) {
+			_content_min_width = content_width;
 			content_pane.set_child_minsize (main_vbox, content_width);
 			content_pane.queue_resize ();
 
-			Gdk::Geometry updated_geom;
-			updated_geom.min_width = content_width + panel_min_width + divider_width +
-				2 * vbox.get_border_width ();
-			updated_geom.min_height = -1;
-			set_geometry_hints (*this, updated_geom, Gdk::HINT_MIN_SIZE);
+			const int min_width = update_min_width_hint ();
+			int width, height;
+			get_size (width, height);
+			if (width > min_width) {
+				resize (min_width, height);
+			}
 		}
 	});
 }

@@ -19,6 +19,15 @@ Like a traditional tracker, tracks are represented as vertical columns, time
 running from the top to the bottom.  Each Ardour track corresponds to a group
 of columns.
 
+### Tracks and Regions panel
+
+There is a panel on the right side of the tracker window that lists all tracks
+and their regions and gives the ability to hide or show them in the tracker
+editor.
+
+The panel is hidden by default and can be brought up with `Alt+V` or via the
+popup menu, and can be likewise hidden away.
+
 ## Columns
 
 ### Time column
@@ -71,6 +80,12 @@ cell editor keep their normal typing and clipboard behaviour.
 | `Alt+W` | Toggle wrap |
 | `Alt+F` | Toggle stationary |
 | `Alt+H` | Toggle hexadecimal display |
+
+### Panel visibility
+
+| Shortcut | Action |
+|----------|--------|
+| `Alt+V` | Show or hide the Tracks and Regions panel |
 
 ### Value adjustments
 
@@ -146,7 +161,7 @@ columns that are not visible or editable are skipped.
 Finally, note that this interpolation is independent of dynamical interpolation
 that automations may have.
 
-### Popup menu mode toggles
+### Popup menu toggles
 
 The popup menu also contains checkable items for each mode toggle, right below
 the cut/copy/paste items: `Hexadecimal`, `Chord Mode`, `Overwrite Default`,
@@ -155,6 +170,9 @@ the cut/copy/paste items: `Hexadecimal`, `Chord Mode`, `Overwrite Default`,
 Each item shows whether the corresponding mode is enabled, can be used to
 toggle it, and displays its shortcut (for example `Alt+H` for Hexadecimal; see the
 mode toggles above).
+
+A separate checkable item, **Tracks and Regions Panel**, appears below those
+mode toggles and shows or hides the right-hand panel described above.
 
 ### Changing the shortcuts
 

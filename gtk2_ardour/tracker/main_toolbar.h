@@ -64,6 +64,7 @@ public:
 
 	/** Side effects for mode changes driven by toggle actions. */
 	void toggle_step_edit ();
+	void toggle_tracks_and_regions ();
 	void toggle_playhead ();
 	void toggle_stationary ();
 	void toggle_hex ();

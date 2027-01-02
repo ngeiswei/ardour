@@ -165,6 +165,12 @@ MainToolbar::setup ()
 	setup_tooltips ();
 	setup_beats_per_row_menu ();
 	load_bindings ();
+
+	if (Glib::RefPtr<Gtk::ToggleAction> act =
+	    ActionManager::get_toggle_action (X_("Tracker"), X_("toggle-tracks-and-regions"), false)) {
+		act->set_active (tracker_editor.show_tracks_and_regions.get_visible ());
+	}
+
 	set_beats_per_row_to (GridTypeBeatDiv4);
 
 	// Make sure that rows_per_beat is set before anything is redisplayed
@@ -415,6 +421,7 @@ MainToolbar::register_actions ()
 	ActionManager::register_toggle_action (tracker_actions, X_("toggle-wrap"), _("Toggle Wrap"), sigc::slot<void> ());
 	ActionManager::register_toggle_action (tracker_actions, X_("toggle-stationary"), _("Toggle Stationary"), sigc::bind (sigc::ptr_fun (&MainToolbar::call_instance_method), &MainToolbar::toggle_stationary));
 	ActionManager::register_toggle_action (tracker_actions, X_("toggle-hex"), _("Toggle Hexadecimal"), sigc::bind (sigc::ptr_fun (&MainToolbar::call_instance_method), &MainToolbar::toggle_hex));
+	ActionManager::register_toggle_action (tracker_actions, X_("toggle-tracks-and-regions"), _("Toggle Tracks and Regions Panel"), sigc::bind (sigc::ptr_fun (&MainToolbar::call_instance_method), &MainToolbar::toggle_tracks_and_regions));
 
 	// Preserve the tracker's original defaults.
 	ActionManager::get_toggle_action (X_("Tracker"), X_("toggle-overwrite-default"))->set_active (true);
@@ -451,6 +458,7 @@ MainToolbar::register_actions ()
 	// New defaults for existing user key files (see
 	// ensure_default_tracker_binding()).
 	ensure_default_tracker_binding (bindings, "Tracker/toggle-stationary", "Secondary-f");
+	ensure_default_tracker_binding (bindings, "Tracker/toggle-tracks-and-regions", "Secondary-v");
 	ensure_default_tracker_binding (bindings, "Tracker/toggle-playhead", "Secondary-p");
 	ensure_default_tracker_binding (bindings, "Tracker/interpolate", "Primary-l");
 	ensure_default_tracker_binding (bindings, "Tracker/preview-row", "Primary-Return");
@@ -545,6 +553,32 @@ MainToolbar::toggle_step_edit ()
 	} else {
 		tracker_editor.disconnect_midi_event ();
 		tracker_editor.grid.unset_underline_current_step_edit_cell ();
+	}
+}
+
+void
+MainToolbar::toggle_tracks_and_regions ()
+{
+	Glib::RefPtr<Gtk::ToggleAction> act =
+		ActionManager::get_toggle_action (X_("Tracker"), X_("toggle-tracks-and-regions"), false);
+
+	const bool visible = act ? act->get_active () :
+		!tracker_editor.show_tracks_and_regions.get_visible ();
+
+	tracker_editor.show_tracks_and_regions.set_visible (visible);
+	tracker_editor.content_pane.queue_resize ();
+
+	// Grow the window if the newly shown panel does not fit, but never shrink
+	// it when hiding the panel: the reclaimed width is deliberately kept.
+	const int min_width = tracker_editor.update_min_width_hint ();
+	int width, height;
+	tracker_editor.get_size (width, height);
+	if (visible && width < min_width) {
+		tracker_editor.resize (min_width, height);
+	}
+
+	if (!visible) {
+		tracker_editor.grid.grab_focus ();
 	}
 }
 
@@ -707,6 +741,30 @@ MainToolbar::build_clipboard_menu ()
 		// shown right-aligned.
 		item->set_accel_path (act->get_accel_path ());
 
+		item->show ();
+		clipboard_menu->append (*item);
+	}
+
+	// The visibility panel is not a mode, so keep it in its own section.
+	Gtk::SeparatorMenuItem* panel_separator = Gtk::manage (new Gtk::SeparatorMenuItem ());
+	panel_separator->show ();
+	clipboard_menu->append (*panel_separator);
+
+	Glib::RefPtr<Gtk::ToggleAction> panel_act =
+		ActionManager::get_toggle_action (X_("Tracker"), X_("toggle-tracks-and-regions"), false);
+	if (panel_act) {
+		if (bindings) {
+			Gtkmm2ext::Bindings::Operation op;
+			Gtkmm2ext::KeyboardKey key = bindings->get_binding_for_action (panel_act, op);
+			if (!(key == Gtkmm2ext::KeyboardKey::null_key ())) {
+				Gtk::AccelMap::change_entry (panel_act->get_accel_path (), key.key (), (Gdk::ModifierType) key.state (), true);
+			}
+		}
+
+		panel_act->set_accel_group (ActionManager::ui_manager->get_accel_group ());
+		Gtk::MenuItem* item = Gtk::manage (panel_act->create_menu_item ());
+		item->set_label (_("Tracks and Regions Panel"));
+		item->set_accel_path (panel_act->get_accel_path ());
 		item->show ();
 		clipboard_menu->append (*item);
 	}

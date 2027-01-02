@@ -548,6 +548,7 @@ This mode provides many different operations on both regions and control points,
 @tracker|Tracker/toggle-wrap|                            <@SECONDARY@>w|toggle wrap
 @tracker|Tracker/toggle-stationary|                      <@SECONDARY@>f|toggle stationary
 @tracker|Tracker/toggle-hex|                              <@SECONDARY@>h|toggle hexadecimal
+@tracker|Tracker/toggle-tracks-and-regions|                <@SECONDARY@>v|toggle tracks and regions panel
 
 @tracker|Tracker/increase-step-size|                     <@PRIMARY@>u|increase step size
 @tracker|Tracker/decrease-step-size|         <@PRIMARY@><@TERTIARY@>u|decrease step size
