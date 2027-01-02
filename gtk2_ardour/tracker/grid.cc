@@ -468,6 +468,80 @@ Grid::add_processor_automation_column (int mti, ProcessorPtr processor, const Ev
 }
 
 void
+Grid::remove_missing_processor_automations (TrackPtr track)
+{
+	if (!track) {
+		return;
+	}
+
+	const PBD::ID track_id = track->id ();
+
+	for (size_t mti = 0; mti < pattern.tps.size (); mti++) {
+		if (pattern.tps[mti]->track != track) {
+			continue;
+		}
+
+		for (IndexParamBimap::left_iterator it = col2params[mti].left.begin ();
+		     it != col2params[mti].left.end ();) {
+			const int column = it->first;
+			const IDParameter id_param = it->second;
+
+			if (id_param.first == 0) {
+				++it;
+				continue;
+			}
+
+			ProcessorPtr processor = track->processor_by_id (id_param.first);
+			if (processor && processor->display_to_user ()) {
+				++it;
+				continue;
+			}
+
+			int cgi = -1;
+			IndexBimap::left_const_iterator cac_it =
+				col2auto_cgi[mti].left.find (column);
+			if (cac_it != col2auto_cgi[mti].left.end ()) {
+				cgi = cac_it->second;
+			}
+
+			visible_automation_columns.erase (column);
+			available_automation_columns[mti].insert (column);
+
+			TrackCgiParamMap::iterator saved_cgi_it =
+				_track_cgi_to_param.find (track_id);
+			if (saved_cgi_it != _track_cgi_to_param.end () && cgi >= 0) {
+				saved_cgi_it->second.erase (cgi);
+			}
+
+			TrackParamSetMap::iterator saved_params_it =
+				_track_visible_params.find (track_id);
+			if (saved_params_it != _track_visible_params.end ()) {
+				saved_params_it->second.erase (id_param);
+			}
+
+			if (cgi >= 0 && (size_t) cgi < automation_colnums[mti].size ()) {
+				if (Gtk::TreeViewColumn* col = to_col (automation_colnum (mti, cgi))) {
+					col->set_visible (false);
+				}
+			}
+			if (cgi >= 0 && (size_t) cgi < automation_delay_colnums[mti].size ()) {
+				if (Gtk::TreeViewColumn* col = to_col (automation_delay_colnum (mti, cgi))) {
+					col->set_visible (false);
+				}
+			}
+			if (cgi >= 0 && (size_t) cgi < automation_separator_colnums[mti].size ()) {
+				if (Gtk::TreeViewColumn* col = to_col (automation_separator_colnum (mti, cgi))) {
+					col->set_visible (false);
+				}
+			}
+
+			IndexParamBimap::left_iterator erase_it = it++;
+			col2params[mti].left.erase (erase_it);
+		}
+	}
+}
+
+void
 Grid::change_all_channel_tracks_visibility (int mti, bool yn, const Evoral::Parameter& param)
 {
 	if (!pattern.tps[mti]->is_midi_track_pattern ()) {
@@ -1327,6 +1401,12 @@ Grid::rebuild_schema (size_t nauto_hint)
 			const IDParameter& id_param = it->second;
 			if (cgi < 0 || cgi >= (int)automation_colnums[mti].size ()) {
 				continue;
+			}
+			if (id_param.first != 0) {
+				ProcessorPtr processor = pattern.tps[mti]->track->processor_by_id (id_param.first);
+				if (!processor || !processor->display_to_user ()) {
+					continue;
+				}
 			}
 			int new_col = automation_colnums[mti][cgi];
 			col2params[mti].insert (IndexParamBimap::value_type (new_col, id_param));

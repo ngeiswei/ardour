@@ -358,6 +358,7 @@ TrackerEditor::connect_track (TrackPtr track)
 				                                   tp->track_all_automations_pattern.setup_processors_automation_controls ();
 			                                   }
 		                                   }
+		                                   grid.remove_missing_processor_automations (track);
 		                                   grid.redisplay_grid_connect_call ();
 	                                   },
 	                                   gui_context ());
