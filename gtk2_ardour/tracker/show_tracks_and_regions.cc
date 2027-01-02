@@ -71,8 +71,7 @@ ShowTracksAndRegions::ShowTracksAndRegions (TrackerEditor& te)
 
 	ArdourWidgets::set_tooltip (
 		tree_view,
-		_("Tick a track to show it in the tracker. MIDI region ticks are\n"
-		  "independent, so hiding and showing a track keeps its region ticks."));
+		_("Tick a track or a region to show it in the tracker."));
 
 	const int show_column_width = std::max (
 		40, (int) rint (40 * UIConfiguration::instance ().get_ui_scale ()));
