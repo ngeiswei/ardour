@@ -19,6 +19,7 @@
 #ifndef __ardour_tracker_tracker_grid_h_
 #define __ardour_tracker_tracker_grid_h_
 
+#include <map>
 #include <memory>
 #include <string>
 #include <utility>
@@ -199,6 +200,9 @@ public:
 
 	// Rebuild the pattern/columns after the visible track/region set changed.
 	void refresh_structure (const TrackRegionsMap& regions_per_track);
+	// Forget a track removed from the session, including its preserved grid
+	// automation state.
+	void forget_track (TrackPtr track);
 	void read_keyboard_layout ();     // Read keyboard layout from config
 	void read_colors ();              // Read colors from config
 	void redisplay_global_columns (); // time, color, font
@@ -956,6 +960,18 @@ private:
 
 	// Map column index to automation cgi and vice versa
 	typedef boost::bimaps::bimap<int, int> IndexBimap;
+
+	// Automation state preserved across schema rebuilds by track ID, so that a
+	// track hidden through the visibility tree keeps its column assignments and
+	// visibility when it is shown again.  Keyed by ID rather than TrackPtr so
+	// that hidden tracks can still be destroyed and removed from the session.
+	typedef std::map<PBD::ID, std::map<int, IDParameter> > TrackCgiParamMap;
+	typedef std::map<PBD::ID, std::set<IDParameter> > TrackParamSetMap;
+	typedef std::map<PBD::ID, std::vector<IDParameter> > TrackParamVectorMap;
+
+	TrackCgiParamMap _track_cgi_to_param;
+	TrackParamSetMap _track_visible_params;
+	TrackParamVectorMap _track_pan_params;
 
 	// Dynamic column-index lookups.  These are filled when the
 	// TreeView columns are appended and are stable between rebuilds

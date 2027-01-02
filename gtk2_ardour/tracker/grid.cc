@@ -1116,13 +1116,19 @@ Grid::rebuild_schema (size_t nauto_hint)
 		saved_track = _schema_tracks[saved_mti];
 	}
 
-	typedef std::map<TrackPtr, std::map<int, IDParameter>, std::owner_less<TrackPtr> > TrackCgiParamMap;
-	typedef std::map<TrackPtr, std::set<IDParameter>, std::owner_less<TrackPtr> > TrackParamSetMap;
-	typedef std::map<TrackPtr, std::vector<IDParameter>, std::owner_less<TrackPtr> > TrackParamVectorMap;
-
-	TrackCgiParamMap saved_cgi_to_param;
-	TrackParamSetMap saved_visible_params;
-	TrackParamVectorMap saved_pan_params;
+	// Capture the current state for the tracks still in the schema.  Hidden
+	// tracks are not in _schema_tracks, so their entries remain untouched in
+	// the persistent maps below and are restored when they are shown again.
+	for (size_t old_mti = 0; old_mti < old_ntracks; ++old_mti) {
+		TrackPtr track = _schema_tracks[old_mti];
+		if (!track) {
+			continue;
+		}
+		const PBD::ID track_id = track->id ();
+		_track_cgi_to_param.erase (track_id);
+		_track_visible_params.erase (track_id);
+		_track_pan_params.erase (track_id);
+	}
 
 	// Preserve automation parameter assignments by cgi. Column indices will
 	// change after rebuild, but cgi (schema position) stays the same.
@@ -1132,6 +1138,8 @@ Grid::rebuild_schema (size_t nauto_hint)
 			continue;
 		}
 
+		const PBD::ID track_id = track->id ();
+
 		if (old_mti < col2params.size () && old_mti < col2auto_cgi.size ()) {
 			for (IndexParamBimap::left_const_iterator it = col2params[old_mti].left.begin ();
 			     it != col2params[old_mti].left.end (); ++it) {
@@ -1140,7 +1148,7 @@ Grid::rebuild_schema (size_t nauto_hint)
 				}
 				IndexBimap::left_const_iterator cac_it = col2auto_cgi[old_mti].left.find (it->first);
 				if (cac_it != col2auto_cgi[old_mti].left.end ()) {
-					saved_cgi_to_param[track].insert (std::make_pair (cac_it->second, it->second));
+					_track_cgi_to_param[track_id].insert (std::make_pair (cac_it->second, it->second));
 				}
 			}
 		}
@@ -1154,25 +1162,27 @@ Grid::rebuild_schema (size_t nauto_hint)
 			continue;
 		}
 
+		const PBD::ID track_id = track->id ();
+
 		if (old_mti < gain_columns.size () && gain_columns[old_mti] != 0 &&
 		    saved_visible_automation_columns.find (gain_columns[old_mti]) != saved_visible_automation_columns.end ()) {
-			saved_visible_params[track].insert (IDParameter (PBD::ID (0), Evoral::Parameter (GainAutomation)));
+			_track_visible_params[track_id].insert (IDParameter (PBD::ID (0), Evoral::Parameter (GainAutomation)));
 		}
 		if (old_mti < trim_columns.size () && trim_columns[old_mti] != 0 &&
 		    saved_visible_automation_columns.find (trim_columns[old_mti]) != saved_visible_automation_columns.end ()) {
-			saved_visible_params[track].insert (IDParameter (PBD::ID (0), Evoral::Parameter (TrimAutomation)));
+			_track_visible_params[track_id].insert (IDParameter (PBD::ID (0), Evoral::Parameter (TrimAutomation)));
 		}
 		if (old_mti < mute_columns.size () && mute_columns[old_mti] != 0 &&
 		    saved_visible_automation_columns.find (mute_columns[old_mti]) != saved_visible_automation_columns.end ()) {
-			saved_visible_params[track].insert (IDParameter (PBD::ID (0), Evoral::Parameter (MuteAutomation)));
+			_track_visible_params[track_id].insert (IDParameter (PBD::ID (0), Evoral::Parameter (MuteAutomation)));
 		}
 		if (old_mti < pan_columns.size () && old_mti < col2params.size ()) {
 			for (std::vector<int>::const_iterator it = pan_columns[old_mti].begin (); it != pan_columns[old_mti].end (); ++it) {
 				IndexParamBimap::left_const_iterator cp_it = col2params[old_mti].left.find (*it);
 				if (cp_it != col2params[old_mti].left.end ()) {
-					saved_pan_params[track].push_back (cp_it->second);
+					_track_pan_params[track_id].push_back (cp_it->second);
 					if (saved_visible_automation_columns.find (*it) != saved_visible_automation_columns.end ()) {
-						saved_visible_params[track].insert (cp_it->second);
+						_track_visible_params[track_id].insert (cp_it->second);
 					}
 				}
 			}
@@ -1182,7 +1192,7 @@ Grid::rebuild_schema (size_t nauto_hint)
 			     it != col2params[old_mti].left.end (); ++it) {
 				if (it->first != 0 &&
 				    saved_visible_automation_columns.find (it->first) != saved_visible_automation_columns.end ()) {
-					saved_visible_params[track].insert (it->second);
+					_track_visible_params[track_id].insert (it->second);
 				}
 			}
 		}
@@ -1224,8 +1234,8 @@ Grid::rebuild_schema (size_t nauto_hint)
 			: 0;
 		size_t req_auto = 0;
 		TrackCgiParamMap::const_iterator saved_it =
-			saved_cgi_to_param.find (pattern.tps[mti]->track);
-		if (saved_it != saved_cgi_to_param.end ()) {
+			_track_cgi_to_param.find (pattern.tps[mti]->track->id ());
+		if (saved_it != _track_cgi_to_param.end ()) {
 			req_auto = saved_it->second.size ();
 		}
 		nnotes = std::max (nnotes, req_notes);
@@ -1312,8 +1322,8 @@ Grid::rebuild_schema (size_t nauto_hint)
 	// cgi-to-parameter mapping.
 	for (size_t mti = 0; mti < ntracks; mti++) {
 		TrackCgiParamMap::const_iterator saved_it =
-			saved_cgi_to_param.find (pattern.tps[mti]->track);
-		if (saved_it == saved_cgi_to_param.end ()) {
+			_track_cgi_to_param.find (pattern.tps[mti]->track->id ());
+		if (saved_it == _track_cgi_to_param.end ()) {
 			continue;
 		}
 		for (std::map<int, IDParameter>::const_iterator it = saved_it->second.begin ();
@@ -1354,8 +1364,8 @@ Grid::rebuild_schema (size_t nauto_hint)
 	// Restore pan column indices using the preserved pan parameters.
 	for (size_t mti = 0; mti < ntracks; mti++) {
 		TrackParamVectorMap::const_iterator saved_it =
-			saved_pan_params.find (pattern.tps[mti]->track);
-		if (saved_it == saved_pan_params.end ()) {
+			_track_pan_params.find (pattern.tps[mti]->track->id ());
+		if (saved_it == _track_pan_params.end ()) {
 			continue;
 		}
 		for (std::vector<IDParameter>::const_iterator it = saved_it->second.begin ();
@@ -1370,8 +1380,8 @@ Grid::rebuild_schema (size_t nauto_hint)
 	// Restore visibility using the preserved parameter set.
 	for (size_t mti = 0; mti < ntracks; mti++) {
 		TrackParamSetMap::const_iterator saved_it =
-			saved_visible_params.find (pattern.tps[mti]->track);
-		if (saved_it == saved_visible_params.end ()) {
+			_track_visible_params.find (pattern.tps[mti]->track->id ());
+		if (saved_it == _track_visible_params.end ()) {
 			continue;
 		}
 		for (std::set<IDParameter>::const_iterator it = saved_it->second.begin ();
@@ -1531,6 +1541,41 @@ Grid::setup ()
 		setup_data_columns ();
 	}
 
+	// A new region selection resets the tracker visibility tree, so drop the
+	// automation state preserved for tracks that are not in the new pattern.
+	// Within a single tracker session, hiding and showing a track keeps it in
+	// this set and therefore keeps its column assignments and visibility.
+	std::set<PBD::ID> live_track_ids;
+	for (auto const& tp : pattern.tps) {
+		if (tp->track) {
+			live_track_ids.insert (tp->track->id ());
+		}
+	}
+	for (TrackCgiParamMap::iterator it = _track_cgi_to_param.begin ();
+	     it != _track_cgi_to_param.end (); ) {
+		if (live_track_ids.find (it->first) == live_track_ids.end ()) {
+			it = _track_cgi_to_param.erase (it);
+		} else {
+			++it;
+		}
+	}
+	for (TrackParamSetMap::iterator it = _track_visible_params.begin ();
+	     it != _track_visible_params.end (); ) {
+		if (live_track_ids.find (it->first) == live_track_ids.end ()) {
+			it = _track_visible_params.erase (it);
+		} else {
+			++it;
+		}
+	}
+	for (TrackParamVectorMap::iterator it = _track_pan_params.begin ();
+	     it != _track_pan_params.end (); ) {
+		if (live_track_ids.find (it->first) == live_track_ids.end ()) {
+			it = _track_pan_params.erase (it);
+		} else {
+			++it;
+		}
+	}
+
 	// setup() is also called when the tracker is reopened on another region
 	// selection.  The model still holds the previous selection's rows and
 	// prev_pattern has just been re-setup with the new selection, so it is no
@@ -1574,6 +1619,20 @@ Grid::refresh_structure (const TrackRegionsMap& regions_per_track)
 	if (tracker_editor.grid_header) {
 		tracker_editor.grid_header->queue_redraw ();
 	}
+}
+
+void
+Grid::forget_track (TrackPtr track)
+{
+	if (!track) {
+		return;
+	}
+
+	const PBD::ID id = track->id ();
+	_track_cgi_to_param.erase (id);
+	_track_visible_params.erase (id);
+	_track_pan_params.erase (id);
+	pattern.forget_track (track);
 }
 
 void
