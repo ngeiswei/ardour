@@ -601,6 +601,13 @@ TrackerEditor::setup_vbox ()
 	// its top uses the space left at the end of the two toolbar rows.
 	main_vbox.show ();
 	main_vbox.pack_start (main_toolbar, false, false);
+
+	// Match the vertical gap between the two main-toolbar rows.
+	Gtk::VBox* toolbar_header_gap = Gtk::manage (new Gtk::VBox ());
+	toolbar_header_gap->set_size_request (-1, main_toolbar.spacing);
+	toolbar_header_gap->show ();
+	main_vbox.pack_start (*toolbar_header_gap, false, false);
+
 	main_vbox.pack_start (*grid_header, false, true);
 	main_vbox.pack_start (body_hbox, true, true);
 
